@@ -481,6 +481,17 @@ namespace config {
   config_map_t parse_config(const std::string_view &file_content);
 
   /**
+   * @brief Add the platform default server command list when the configuration omits it.
+   *
+   * On Windows the defaults expose the Bubbles screen saver plus shutdown, restart,
+   * and cancel-shutdown commands. Other platforms keep their existing empty default.
+   *
+   * @param vars Parsed configuration values to update.
+   * @return True when the default list was added; otherwise, false.
+   */
+  bool apply_default_server_commands(config_map_t &vars);
+
+  /**
    * @brief Persist a configuration option when the active file does not already define it.
    *
    * Existing text and comments are retained because the new setting is appended rather

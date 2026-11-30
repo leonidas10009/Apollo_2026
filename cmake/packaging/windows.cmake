@@ -42,6 +42,8 @@ install(DIRECTORY "${SUDOVDA_DRIVER_DIR}"
 install(FILES
         "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/sunshine-setup.ps1"
         "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/sunshine-setup-process.ps1"
+        "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/harden-acl.ps1"
+        "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/update-apollo.ps1"
         DESTINATION "scripts"
         COMPONENT assets)
 install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/service/"
@@ -73,6 +75,9 @@ install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/"
 file(COPY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/"
         DESTINATION "${CMAKE_BINARY_DIR}/assets"
         PATTERN "shaders" EXCLUDE)
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/scripts")
+file(COPY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/update-apollo.ps1"
+        DESTINATION "${CMAKE_BINARY_DIR}/scripts")
 # use junction for shaders directory
 cmake_path(CONVERT "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/shaders"
         TO_NATIVE_PATH_LIST shaders_in_build_src_native)

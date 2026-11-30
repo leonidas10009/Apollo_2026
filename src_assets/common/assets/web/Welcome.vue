@@ -88,7 +88,7 @@
         });
         this.loading = false;
         if (response.status !== 200) {
-          this.error = "Internal Server Error";
+          this.error = this.$t ? this.$t('_common.internal_server_error') : 'Internal Server Error';
           return;
         }
 

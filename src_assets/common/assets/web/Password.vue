@@ -42,7 +42,7 @@
           </div>
         </div>
       </div>
-      <div class="alert alert-danger my-3" v-if="error"><b>Error: </b>{{error}}</div>
+      <div class="alert alert-danger my-3" v-if="error"><b>{{ $t('_common.error') }}</b> {{error}}</div>
       <div class="alert alert-success my-3" v-if="success">
         <b>{{ $t('_common.success') }}</b> {{ $t('password.success_msg') }}
       </div>
@@ -93,7 +93,7 @@
           body: JSON.stringify(this.passwordData),
         });
         if (response.status !== 200) {
-          this.error = "Internal Server Error";
+          this.error = this.$t ? this.$t('_common.internal_server_error') : 'Internal Server Error';
           return;
         }
 

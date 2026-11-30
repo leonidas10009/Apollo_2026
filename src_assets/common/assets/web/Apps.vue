@@ -1211,7 +1211,7 @@
           const response = await fetch(`./api/browse?${params.toString()}`);
           const data = await response.json();
           if (!response.ok) {
-            throw new Error(data.error || 'Browse failed');
+            throw new Error(data.error || (this.$t ? this.$t('apps.browse_failed') : 'Browse failed'));
           }
           this.fileBrowserCurrentPath = data.path ?? '';
           this.fileBrowserParentPath = data.parent ?? '';

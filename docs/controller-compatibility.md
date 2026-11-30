@@ -70,7 +70,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, IMU, touchpad, player LEDs; up to 8 independent pads | Apollo HID driver 0.1.0.6+ (protocol 2) |
+| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, player LEDs; up to 8 independent pads. DS5 touchpad/IMU/battery use compatibility offsets, not the native layout. Xbox profiles are HID, **not XInput** | Apollo HID driver 0.1.0.6+ (protocol 2) |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -78,10 +78,12 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 Apollo HID is the native UMDF2 + VHF backend. It creates one control handle per
 virtual device, so controllers are isolated per file object and closing one
 device never removes another. Slots are scoped to the handle and `AUTO_SLOT`
-lets the driver choose the lowest free slot. DS4/DS5 use a 64-byte PlayStation
-layout; Xbox, Switch and Steam use compatibility HID descriptors. The backend is
-selected explicitly with `BackendKind::apollo_hid`; `automatic` keeps ViGEmBus as
-the Windows default while it is built.
+lets the driver choose the lowest free slot. DS4 uses the 64-byte PlayStation
+layout; DS5 uses a DS4-style compatibility layout, not the native DualSense
+layout. Xbox, Switch and Steam use compatibility HID descriptors. Xbox profiles
+are **HID, not XUSB/XInput**; games that require XInput need ViGEmBus. The
+backend is selected explicitly with `BackendKind::apollo_hid`; `automatic` keeps
+ViGEmBus as the Windows default while it is built.
 
 ViGEmBus is end-of-life and does not expose Xbox One/Series, Xbox Elite,
 DualSense, DualSense Edge, Switch Pro or Steam profiles. `create_compatible()`
@@ -90,6 +92,46 @@ keeps those requests usable by falling back to DualShock 4 or Xbox 360.
 uinput cannot expose HID reports, IMU, touchpad contacts, battery, LEDs, or
 force feedback. It does expose the full set of digital buttons, including
 profile-specific paddles and misc buttons, using `BTN_TRIGGER_HAPPY*`.
+
+## Verification status (2026-11-29)
+
+This table reflects what was actually verified on the development machine, not
+what the profile model can represent. See `apollo HID/docs/AUDIT-2026-11-29.md`
+for the driver audit and raw evidence.
+
+| Profile | Enumeration | HID / DirectInput | Native layout | XInput | Game / Steam |
+|---|---:|---:|---|---:|---|
+| `dualsense` (PS5) | `054C:0CE6` | 64-byte HID; DirectInput sees "DualSense Wireless Controller" | **No**: DS4 offsets for triggers/buttons/IMU/touch/battery; no BT `0x31` | ❌ (not applicable) | **Not validated** |
+| `xbox_one` | `045E:02D1` | 17-byte HID; DirectInput 6 axes / 20 buttons / 1 POV | **No**: 17-byte compatibility HID | ❌ **1167** | **Use ViGEmBus for XInput** |
+| `xbox_series` | `045E:0B12` | 17-byte HID; DirectInput 6 axes / 20 buttons / 1 POV | **No**: 17-byte compatibility HID | ❌ **1167** | **Use ViGEmBus for XInput** |
+| `dualshock4` | `054C:09CC` | 64-byte HID; DirectInput 6 axes / 14 buttons / 1 POV | Partial: touchpad shifted one byte | ❌ (not applicable) | Pending |
+| others | Enumerated in previous validation | HID / DirectInput | Compatibility HID | ❌ | Pending |
+
+**Reading the table:** "Profile implemented" means the profile compiles,
+enumerates and produces HID reports valid for its descriptor. It does **not**
+mean bit-exact vendor emulation, XInput support or in-game validation.
+
+### Reference implementations for a native DualSense profile
+
+- [DualSenseClient](https://github.com/DualSenseClient/DualSenseClient) —
+  C#/.NET, **GPL-3.0**. Covers USB, Bluetooth and Edge: 64-byte USB input
+  `0x01`, 78-byte Bluetooth `0x31`, 47-byte output payload (`0x02`/`0x31`),
+  player LEDs, lightbar, haptics and 11-byte adaptive-trigger effect blocks.
+  Useful as a specification and for golden-report comparisons.
+- [dualsensectl](https://github.com/nowrep/dualsensectl) — C, **GPL-2.0**.
+  Compact Linux CLI covering every adaptive-trigger mode, lightbar, player LEDs,
+  microphone, audio and the Bluetooth CRC. Good for cross-checking trigger
+  effect layouts.
+- Linux `drivers/hid/hid-playstation.c` (GPL-2.0) — canonical DualShock 4 /
+  DualSense structures and offsets.
+- Nielk1's `TriggerEffectGenerator` — verified adaptive-trigger byte layouts
+  (cited by DualSenseClient and dualsensectl).
+
+**License note:** DualSenseClient is GPL-3.0; `dualsensectl` and the Linux
+driver are GPL-2.0. Copying their code into the MIT `apollo HID` driver would
+require a license decision; reimplementing the documented layouts and using them
+as test references avoids that. The Apollo host itself is GPL-3.0, so a
+host-side implementation has more options than the standalone MIT driver.
 
 ## Analog precision and anti-drift
 

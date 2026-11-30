@@ -7,7 +7,8 @@ Apollo binaries are built using [CMake](https://cmake.org) and require `cmake` >
 > keep the upstream `sunshine` name. Some inherited commands, environment variables, packages
 > and paths still use `sunshine`/`Sunshine` where those are compatibility identifiers. On
 > Windows, MSYS2 UCRT64 is the recommended environment
-> (`C:\msys64\msys2_shell.cmd -defterm -here -no-start -ucrt64`).
+> (`C:\msys64\msys2_shell.cmd -defterm -here -no-start -ucrt64`; on this
+> workstation MSYS2 is installed at `C:\Users\Leonidas\msys64`).
 
 ## Building Locally
 
@@ -318,10 +319,13 @@ ninja -C build
 }
 
 ### Remote Build
-Apollo does not currently publish a native CI pipeline. `.github/workflows/ci.yml` validates the
-Web UI, the PowerShell setup scripts, conflict markers and localization JSON; native Windows,
-Linux and macOS binaries are built locally with the commands above until Apollo-owned runners
-and signing credentials are configured.
+`.github/workflows/ci.yml` validates the Web UI, the PowerShell setup scripts, conflict markers
+and localization JSON. `.github/workflows/native-windows.yml` builds `test_sunshine` with MSYS2
+UCRT64 and runs CTest on pushes to `main` and on manual dispatch. Pull requests still use the
+fast Web UI/Pester/structure checks until the native dependency cache is warm.
+
+Native Linux and macOS binaries and signed installers are built locally with the commands
+above until Apollo-owned runners and signing credentials are configured.
 
 ### Versioning
 Apollo uses [Semantic Versioning](https://semver.org/). The current release is `1.0.2`

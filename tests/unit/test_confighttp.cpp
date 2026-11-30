@@ -487,7 +487,13 @@ protected:
 
     const auto csp = response->header.find("Content-Security-Policy");
     ASSERT_NE(csp, response->header.end());
-    ASSERT_EQ(csp->second, "frame-ancestors 'none';");
+    ASSERT_NE(csp->second.find("default-src 'self'"), std::string::npos);
+    ASSERT_NE(csp->second.find("frame-ancestors 'none'"), std::string::npos);
+    // The Apps page fetches GameDB metadata and renders IGDB covers, while
+    // release notes contain remote images. A stricter policy silently breaks
+    // those features without improving script isolation.
+    ASSERT_NE(csp->second.find("https://raw.githubusercontent.com"), std::string::npos);
+    ASSERT_NE(csp->second.find("img-src 'self' data: https:"), std::string::npos);
   }
 
   static void assert_json_error_response(const std::shared_ptr<SimpleWeb::Client<SimpleWeb::HTTPS>::Response> &response, const std::string_view &expected_message, const std::string_view &expected_status_code) {
@@ -2210,6 +2216,37 @@ TEST_F(ConfigHttpTest, SaveAppGeneratesAndPreservesAppUuid) {
   ASSERT_EQ(saved.at("apps").size(), 1U);
   EXPECT_EQ(saved.at("apps").at(0).value("uuid", ""), uuid);
   EXPECT_EQ(saved.at("apps").at(0).value("name", ""), "UUID test edited");
+}
+
+TEST_F(ConfigHttpTest, SaveAppRejectsOutOfRangeIndexAndPreservesFile) {
+  using json = nlohmann::json;
+  ScopedSaveAppAppsFile apps_file("save_app_invalid_index");
+  const auto initial = json {
+    {"version", 2},
+    {"env", json::object()},
+    {"apps", json::array({
+      json {{"name", "Alpha"}, {"uuid", "11111111-1111-1111-1111-111111111111"}},
+      json {{"name", "Bravo"}, {"uuid", "22222222-2222-2222-2222-222222222222"}},
+    })}
+  };
+  {
+    std::ofstream file(config::stream.file_apps);
+    file << initial.dump();
+  }
+
+  const auto headers = authenticated_json_headers();
+  for (const int index : {-2, 2, 99}) {
+    SCOPED_TRACE("index=" + std::to_string(index));
+    const json request_body {{"name", "Should not be saved"}, {"index", index}};
+    const auto response = client->request("POST", "/api/apps", request_body.dump(), headers);
+    EXPECT_EQ(response->status_code, "400 Bad Request");
+  }
+
+  std::ifstream file(config::stream.file_apps);
+  const auto saved = json::parse(file);
+  ASSERT_EQ(saved.at("apps").size(), 2U);
+  EXPECT_EQ(saved.at("apps").at(0).at("name"), "Alpha");
+  EXPECT_EQ(saved.at("apps").at(1).at("name"), "Bravo");
 }
 
 TEST_F(ConfigHttpTest, ReorderAppsPersistsManualOrderAndKeepsUnknownApps) {

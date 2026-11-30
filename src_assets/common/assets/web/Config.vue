@@ -367,6 +367,10 @@
         // delete default values from this.config
         this.tabs.forEach(tab => {
           Object.keys(tab.options).forEach(optionKey => {
+            // Keep an explicit empty list so the backend does not restore the default commands.
+            if (optionKey === 'server_cmd') {
+              return
+            }
             if (configValuesEqual(config[optionKey], tab.options[optionKey])) {
               delete config[optionKey]
             }

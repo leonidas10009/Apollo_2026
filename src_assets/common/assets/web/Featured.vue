@@ -54,12 +54,12 @@
               </div>
               <div class="flex-grow-1 min-w-0">
                 <h5 class="card-title mb-1">{{ app.name }}</h5>
-                <p class="text-muted small mb-0" v-if="app.tagline">{{ app.tagline }}</p>
+                <p class="text-muted small mb-0" v-if="app.taglineKey || app.tagline">{{ app.taglineKey ? $t(app.taglineKey) : app.tagline }}</p>
               </div>
               <span v-if="app.official" class="badge badge-primary flex-shrink-0 ms-2">{{ $t('featured.official') }}</span>
             </div>
 
-            <p class="card-text text-muted small mb-3">{{ app.description }}</p>
+            <p class="card-text text-muted small mb-3">{{ app.descriptionKey ? $t(app.descriptionKey) : app.description }}</p>
 
             <!-- GitHub Metadata -->
             <div
@@ -209,7 +209,7 @@
           type="button"
           class="btn-close btn-close-white screenshot-close"
           @click="closeScreenshot"
-          aria-label="Close"></button>
+          :aria-label="$t('_common.close')"></button>
 
         <!-- Previous Button -->
         <button
@@ -217,7 +217,7 @@
           type="button"
           class="screenshot-nav screenshot-nav-prev"
           @click.stop="prevScreenshot"
-          aria-label="Previous screenshot">
+          :aria-label="$t('featured.previous_screenshot')">
           <chevron-left :size="32"></chevron-left>
         </button>
 
@@ -227,7 +227,7 @@
           type="button"
           class="screenshot-nav screenshot-nav-next"
           @click.stop="nextScreenshot"
-          aria-label="Next screenshot">
+          :aria-label="$t('featured.next_screenshot')">
           <chevron-right :size="32"></chevron-right>
         </button>
 
@@ -236,7 +236,7 @@
           {{ selectedScreenshotIndex + 1 }} / {{ currentAppScreenshots.length }}
         </div>
 
-        <img :src="selectedScreenshot" alt="Screenshot" />
+        <img :src="selectedScreenshot" :alt="$t('featured.screenshot')" />
       </div>
     </div>
   </div>

@@ -55,6 +55,12 @@ also checks `/dev/input/uinput`). The Web UI shows setup steps if that access is
 whether its account can list and create files in the `config` directory beside the executable. Windows provides no
 consent prompt for directory ACLs, so the Web UI shows setup steps for correcting access.
 
+The Windows installer applies an explicit DACL after configuration migration: `SYSTEM` and `Administrators` have
+full control of the installation and `config`; `Users` and `Authenticated Users` only have read/execute on the
+application files. `config` contains the GameStream private key, the administrator password verifier and the
+paired-client state, so non-administrators must not be able to read or write it. Portable installations must run
+`scripts\harden-acl.ps1` from an elevated PowerShell before installing the service.
+
 ## General
 
 ### locale
@@ -301,14 +307,19 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     </tr>
     <tr>
         <td>Default</td>
-        <td colspan="2">@code{}
-            []
-            @endcode</td>
+        <td colspan="2">
+            On Windows, Apollo creates these commands on first launch and adds them to an
+            existing configuration that has no <code>server_cmd</code> entry. Other platforms
+            default to an empty list.
+            @code{}
+            server_cmd = [{"name":"Bubbles","cmd":"bubbles.scr","elevated":false},{"name":"Apagar PC","cmd":"shutdown /s /t 5","elevated":true},{"name":"Reiniciar PC","cmd":"shutdown /r /t 5","elevated":true},{"name":"Cancelar apagado","cmd":"shutdown /a","elevated":true}]
+            @endcode
+        </td>
     </tr>
     <tr>
         <td>Example</td>
         <td colspan="2">@code{}
-            server_cmd = [{"name":"Bubbles","cmd":"bubbles.scr","elevated":false},{"name":"Shut down PC","cmd":"shutdown /s /t 5","elevated":true},{"name":"Restart PC","cmd":"shutdown /r /t 5","elevated":true}]
+            server_cmd = [{"name":"Hibernate","cmd":"shutdown /h","elevated":true}]
             @endcode</td>
     </tr>
 </table>
@@ -325,7 +336,9 @@ consent prompt for directory ACLs, so the Web UI shows setup steps for correctin
     <tr>
         <td>Description</td>
         <td colspan="2">
-            Whether to be notified of new pre-release versions of Apollo.
+            Whether to include pre-release versions in Apollo update checks and
+            notifications. Stable releases are always checked. See
+            <a href="updates.md">updates.md</a>.
         </td>
     </tr>
     <tr>

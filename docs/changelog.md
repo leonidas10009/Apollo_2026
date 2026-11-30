@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Client defaults
+
+- Newly paired clients after the first device now default to **Launch Apps** plus
+  every input type (controller, touch, pen, mouse and keyboard), mask `0x07001F00`.
+  Clipboard, file transfer and server-command permissions remain disabled.
+- Windows creates a default `server_cmd` list with **Bubbles**, **Apagar PC**,
+  **Reiniciar PC** and **Cancelar apagado** when no list exists. Existing custom
+  lists are preserved.
+
+### Updates
+
+- Added a daily GitHub release check with dashboard, top-bar badge and system-tray
+  notification. Pre-releases are included only when `notify_pre_releases` is enabled.
+- Added assisted Windows updates from the portable ZIP: SHA-256 verification,
+  backup, service restart and rollback. See [updates.md](updates.md).
+
+### Localization
+
+- Completed the Spanish localization catalog (202 missing keys added) and removed
+  hardcoded English from the update, permission, Featured Apps, log and credential
+  screens.
+
+### Verification
+
+- 964 C++ tests (950 pass, 14 skipped, 0 failures) and 262 Web UI tests.
+
 ## Apollo 2026 1.0.2 — 2026-11-21
 
 Maintenance release with controller integration, session cleanup and Web UI updates.

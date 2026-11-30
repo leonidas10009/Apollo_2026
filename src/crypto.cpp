@@ -2,7 +2,13 @@
  * @file src/crypto.cpp
  * @brief Definitions for cryptography functions.
  */
+// standard includes
+#include <charconv>
+#include <format>
+#include <limits>
+
 // lib includes
+#include <openssl/crypto.h>
 #include <openssl/pem.h>
 #include <openssl/rsa.h>
 
@@ -364,6 +370,118 @@ namespace crypto {
     sha256_t hsh;
     EVP_Digest(plaintext.data(), plaintext.size(), hsh.data(), nullptr, EVP_sha256(), nullptr);
     return hsh;
+  }
+
+  namespace {
+    constexpr std::string_view PASSWORD_HASH_PREFIX = "pbkdf2-sha256$";  ///< Prefix of the current password verifier format.
+    constexpr int PASSWORD_HASH_ITERATIONS = 210000;  ///< PBKDF2 work factor for new passwords.
+    constexpr std::size_t PASSWORD_HASH_LENGTH = 32;  ///< Derived key length in bytes.
+
+    /**
+     * @brief Compare two byte strings without leaking the first mismatch position.
+     */
+    bool constant_time_equal(const std::string_view lhs, const std::string_view rhs) {
+      if (lhs.size() != rhs.size()) {
+        return false;
+      }
+      return CRYPTO_memcmp(lhs.data(), rhs.data(), lhs.size()) == 0;
+    }
+  }  // namespace
+
+  std::string hash_password(const std::string_view password) {
+    if (password.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+      return {};
+    }
+
+    const std::string salt = rand(16);
+    if (salt.size() != 16) {
+      return {};
+    }
+
+    std::array<unsigned char, PASSWORD_HASH_LENGTH> derived {};
+    if (PKCS5_PBKDF2_HMAC(
+          password.data(),
+          static_cast<int>(password.size()),
+          reinterpret_cast<const unsigned char *>(salt.data()),
+          static_cast<int>(salt.size()),
+          PASSWORD_HASH_ITERATIONS,
+          EVP_sha256(),
+          static_cast<int>(derived.size()),
+          derived.data()) != 1) {
+      return {};
+    }
+
+    return std::format(
+      "{}{}${}${}",
+      PASSWORD_HASH_PREFIX,
+      PASSWORD_HASH_ITERATIONS,
+      util::hex_vec(salt.begin(), salt.end()),
+      util::hex_vec(derived.begin(), derived.end())
+    );
+  }
+
+  bool verify_password(
+    const std::string_view password,
+    const std::string_view stored_hash,
+    const std::string_view legacy_salt
+  ) {
+    if (stored_hash.starts_with(PASSWORD_HASH_PREFIX)) {
+      const auto rest = stored_hash.substr(PASSWORD_HASH_PREFIX.size());
+      const auto iterations_end = rest.find('$');
+      if (iterations_end == std::string_view::npos) {
+        return false;
+      }
+      const auto salt_end = rest.find('$', iterations_end + 1);
+      if (salt_end == std::string_view::npos) {
+        return false;
+      }
+
+      int iterations = 0;
+      const auto iterations_text = rest.substr(0, iterations_end);
+      const auto [ptr, ec] = std::from_chars(
+        iterations_text.data(),
+        iterations_text.data() + iterations_text.size(),
+        iterations
+      );
+      if (ec != std::errc {} || ptr != iterations_text.data() + iterations_text.size() ||
+          iterations < 10000 || iterations > 1000000) {
+        return false;
+      }
+
+      const auto salt_text = rest.substr(iterations_end + 1, salt_end - iterations_end - 1);
+      const auto hash_text = rest.substr(salt_end + 1);
+      if (salt_text.empty() || hash_text.empty() ||
+          salt_text.size() % 2 != 0 || hash_text.size() % 2 != 0) {
+        return false;
+      }
+
+      const auto salt = util::from_hex_vec(std::string {salt_text});
+      const auto expected = util::from_hex_vec(std::string {hash_text});
+      if (salt.empty() || expected.size() < 16 || expected.size() > 64 ||
+          password.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return false;
+      }
+
+      std::array<unsigned char, 64> derived {};
+      if (PKCS5_PBKDF2_HMAC(
+            password.data(),
+            static_cast<int>(password.size()),
+            reinterpret_cast<const unsigned char *>(salt.data()),
+            static_cast<int>(salt.size()),
+            iterations,
+            EVP_sha256(),
+            static_cast<int>(expected.size()),
+            derived.data()) != 1) {
+        return false;
+      }
+
+      return CRYPTO_memcmp(derived.data(), expected.data(), expected.size()) == 0;
+    }
+
+    // Backward compatibility for credentials created before the PBKDF2
+    // migration. New passwords never use this branch.
+    const auto legacy_hash = util::hex(hash(std::string {password} + std::string {legacy_salt})).to_string();
+    return constant_time_equal(legacy_hash, stored_hash);
   }
 
   /**

@@ -5,11 +5,37 @@
 // test includes
 #include "../tests_common.h"
 
+// standard includes
+#include <filesystem>
+
 // lib includes
 #include <curl/curl.h>
 
 // local includes
+#include <src/config.h>
+#include <src/crypto.h>
 #include <src/httpcommon.h>
+
+TEST(HttpCommonTest, SavedCredentialsUsePbkdf2AndReload) {
+  const auto file = (std::filesystem::path(platf::appdata()) / "httpcommon_credentials_test.json").string();
+  std::error_code cleanup_error;
+  std::filesystem::remove(file, cleanup_error);
+
+  const auto previous_username = config::sunshine.username;
+  const auto previous_password = config::sunshine.password;
+  const auto previous_salt = config::sunshine.salt;
+
+  ASSERT_EQ(http::save_user_creds(file, "pbkdf2-user", "correct horse"), 0);
+  ASSERT_EQ(http::reload_user_creds(file), 0);
+  EXPECT_EQ(config::sunshine.username, "pbkdf2-user");
+  EXPECT_TRUE(crypto::verify_password("correct horse", config::sunshine.password, config::sunshine.salt));
+  EXPECT_FALSE(crypto::verify_password("wrong password", config::sunshine.password, config::sunshine.salt));
+
+  config::sunshine.username = previous_username;
+  config::sunshine.password = previous_password;
+  config::sunshine.salt = previous_salt;
+  std::filesystem::remove(file, cleanup_error);
+}
 
 struct UrlEscapeTest: BaseTest, testing::WithParamInterface<std::tuple<std::string, std::string>> {};
 

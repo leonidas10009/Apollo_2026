@@ -60,12 +60,21 @@ else()
                     OUTPUT_STRIP_TRAILING_WHITESPACE
             )
         endif()
-        # Check if Dirty
+        # Check if Dirty. `git diff` only sees unstaged tracked changes, so a
+        # build with staged changes or new source files used to be reported as
+        # clean. `git status --porcelain` covers both while still ignoring
+        # build directories listed in .gitignore.
         execute_process(
-                COMMAND ${GIT_EXECUTABLE} diff -b --quiet --exit-code
-                RESULT_VARIABLE GIT_IS_DIRTY
+                COMMAND ${GIT_EXECUTABLE} status --porcelain --untracked-files=normal
+                OUTPUT_VARIABLE GIT_STATUS
+                RESULT_VARIABLE GIT_STATUS_RESULT
                 OUTPUT_STRIP_TRAILING_WHITESPACE
         )
+        if(GIT_STATUS_RESULT OR GIT_STATUS)
+            set(GIT_IS_DIRTY 1)
+        else()
+            set(GIT_IS_DIRTY 0)
+        endif()
         if(NOT GIT_DESCRIBE_ERROR_CODE)
             MESSAGE("Apollo Branch: ${GIT_DESCRIBE_BRANCH}")
             # Release branches keep the declared project version; feature branches

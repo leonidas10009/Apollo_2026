@@ -7,6 +7,7 @@
 #include "../tests_common.h"
 
 // standard includes
+#include <filesystem>
 #include <format>
 
 // local includes
@@ -85,17 +86,51 @@ Hey, hey, hey!
 
 TEST_P(FileHandlerTests, WriteFileTest) {
   auto [fileNum, content] = GetParam();
-  const std::string fileName = std::format("write_file_test_{}.txt", fileNum);
+  const auto fileName = (std::filesystem::path(platf::appdata()) / std::format("write_file_test_{}.txt", fileNum)).string();
   EXPECT_EQ(file_handler::write_file(fileName.c_str(), content), 0);
+
+  std::error_code remove_error;
+  std::filesystem::remove(fileName, remove_error);
 }
 
 TEST_P(FileHandlerTests, ReadFileTest) {
   auto [fileNum, content] = GetParam();
-  const std::string fileName = std::format("write_file_test_{}.txt", fileNum);
+  const auto fileName = (std::filesystem::path(platf::appdata()) / std::format("write_file_test_{}.txt", fileNum)).string();
+  ASSERT_EQ(file_handler::write_file(fileName.c_str(), content), 0);
   EXPECT_EQ(file_handler::read_file(fileName.c_str()), content);
+
+  std::error_code remove_error;
+  std::filesystem::remove(fileName, remove_error);
 }
 
 TEST(FileHandlerTests, ReadMissingFileTest) {
   // read missing file
   EXPECT_EQ(file_handler::read_file("non-existing-file.txt"), "");
+}
+
+TEST(FileHandlerTests, AtomicWriteReplacesContentAndKeepsBackup) {
+  const auto directory = std::filesystem::path(platf::appdata()) / "tests";
+  ASSERT_TRUE(std::filesystem::create_directories(directory) || std::filesystem::exists(directory));
+
+  const auto fileName = (directory / "atomic_write_test.json").string();
+  const auto backupName = fileName + ".bak";
+  const auto tempName = fileName + ".tmp";
+
+  std::error_code cleanup_error;
+  std::filesystem::remove(fileName, cleanup_error);
+  std::filesystem::remove(backupName, cleanup_error);
+  std::filesystem::remove(tempName, cleanup_error);
+
+  ASSERT_EQ(file_handler::write_file_atomic(fileName.c_str(), "first", true), 0);
+  EXPECT_EQ(file_handler::read_file(fileName.c_str()), "first");
+  EXPECT_FALSE(std::filesystem::exists(tempName));
+
+  ASSERT_EQ(file_handler::write_file_atomic(fileName.c_str(), "second", true), 0);
+  EXPECT_EQ(file_handler::read_file(fileName.c_str()), "second");
+  EXPECT_EQ(file_handler::read_file(backupName.c_str()), "first");
+  EXPECT_FALSE(std::filesystem::exists(tempName));
+
+  std::filesystem::remove(fileName, cleanup_error);
+  std::filesystem::remove(backupName, cleanup_error);
+  std::filesystem::remove(tempName, cleanup_error);
 }

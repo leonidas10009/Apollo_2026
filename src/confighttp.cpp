@@ -65,6 +65,7 @@
 #include "process.h"
 #include "rtsp.h"
 #include "system_tray.h"
+#include "updates.h"
 #include "utility.h"
 #include "uuid.h"
 
@@ -214,6 +215,111 @@ namespace confighttp {
 
   std::map<std::string, csrf_token_t, std::less<>> csrf_tokens;  ///< CSRF tokens by client identifier. NOSONAR(cpp:S5421) - intentionally mutable global
   std::mutex csrf_tokens_mutex;  ///< Mutex protecting CSRF token storage. NOSONAR(cpp:S5421) - intentionally mutable global
+
+  /**
+   * @brief Serialize read-modify-write operations on `apps.json`.
+   *
+   * The Web UI can have several tabs open. Without this lock, two saves can
+   * read the same old file and the last writer silently discards the other
+   * edit, even when atomic replacement is used.
+   */
+  std::mutex apps_file_mutex;
+  /**
+   * @brief Serialize rewrites of `sunshine.conf`.
+   */
+  std::mutex config_file_mutex;
+
+  /**
+   * @brief Authentication failures for one source address in the current window.
+   */
+  struct auth_rate_t {
+    std::chrono::steady_clock::time_point window_start;  ///< Start of the current failure window.
+    unsigned failures {};  ///< Failed attempts in the current window.
+    std::chrono::steady_clock::time_point blocked_until;  ///< Temporary lockout deadline.
+  };
+
+  std::mutex auth_rate_mutex;
+  std::map<std::string, auth_rate_t, std::less<>> auth_rates;
+
+  constexpr auto AUTH_RATE_WINDOW = std::chrono::minutes(1);
+  constexpr auto AUTH_RATE_LOCKOUT = std::chrono::minutes(1);
+  constexpr auto AUTH_RATE_RETENTION = std::chrono::minutes(10);
+  constexpr unsigned AUTH_RATE_MAX_FAILURES = 10;
+  constexpr std::size_t AUTH_RATE_MAX_ADDRESSES = 1024;
+
+  /**
+   * @brief Check and update the per-address authentication budget.
+   *
+   * @return `false` while the address is temporarily locked out.
+   */
+  bool allow_auth_attempt(const std::string &address) {
+    const auto now = std::chrono::steady_clock::now();
+    std::scoped_lock lock {auth_rate_mutex};
+
+    // Failed attempts are keyed by source address. Keep the map bounded so a
+    // host with many IPv6 addresses cannot grow it without limit.
+    if (auth_rates.size() >= AUTH_RATE_MAX_ADDRESSES) {
+      for (auto it = auth_rates.begin(); it != auth_rates.end();) {
+        const bool expired_window = it->second.window_start.time_since_epoch().count() != 0 &&
+                                    now - it->second.window_start > AUTH_RATE_RETENTION;
+        if (it->second.blocked_until <= now && expired_window) {
+          it = auth_rates.erase(it);
+        } else {
+          ++it;
+        }
+      }
+    }
+
+    auto &entry = auth_rates[address];
+    if (entry.blocked_until > now) {
+      return false;
+    }
+    if (entry.window_start.time_since_epoch().count() == 0 || now - entry.window_start >= AUTH_RATE_WINDOW) {
+      entry.window_start = now;
+      entry.failures = 0;
+    }
+    return true;
+  }
+
+  /**
+   * @brief Record a failed authentication and apply a temporary lockout.
+   */
+  void record_auth_failure(const std::string &address) {
+    const auto now = std::chrono::steady_clock::now();
+    std::scoped_lock lock {auth_rate_mutex};
+    auto &entry = auth_rates[address];
+    if (entry.window_start.time_since_epoch().count() == 0 || now - entry.window_start >= AUTH_RATE_WINDOW) {
+      entry.window_start = now;
+      entry.failures = 0;
+    }
+    if (++entry.failures >= AUTH_RATE_MAX_FAILURES) {
+      entry.blocked_until = now + AUTH_RATE_LOCKOUT;
+      entry.failures = 0;
+      BOOST_LOG(warning) << "Web UI: [" << address << "] temporarily locked out after repeated authentication failures";
+    }
+  }
+
+  /**
+   * @brief Clear the failure budget after a successful authentication.
+   */
+  void clear_auth_failures(const std::string &address) {
+    std::scoped_lock lock {auth_rate_mutex};
+    auth_rates.erase(address);
+  }
+
+  /**
+   * @brief Content-Security-Policy applied to every Web UI response.
+   *
+   * The UI only needs same-origin scripts, styles and images plus the GitHub
+   * release API. Keeping this list explicit prevents an injected release note
+   * from loading or executing arbitrary code.
+   */
+  constexpr auto WEB_UI_CSP = "default-src 'self'; script-src 'self'; "
+                              "connect-src 'self' https://api.github.com https://raw.githubusercontent.com; "
+                              // Release notes and the cover picker display remote images.
+                              "img-src 'self' data: https:; "
+                              "style-src 'self' 'unsafe-inline'; font-src 'self' data:; "
+                              "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self';";
 
   // CSRF token configuration
   /**
@@ -597,7 +703,9 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "application/json");
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
     response->write(output_tree.dump(), headers);
   }
 
@@ -621,7 +729,9 @@ namespace confighttp {
       {"Content-Type", "application/json"},
       {"WWW-Authenticate", R"(Basic realm="Apollo Gamestream Host", charset="UTF-8")"},
       {"X-Frame-Options", "DENY"},
-      {"Content-Security-Policy", "frame-ancestors 'none';"}
+      {"X-Content-Type-Options", "nosniff"},
+      {"Strict-Transport-Security", "max-age=31536000"},
+      {"Content-Security-Policy", WEB_UI_CSP}
     };
 
     response->write(code, tree.dump(), headers);
@@ -639,7 +749,9 @@ namespace confighttp {
     const SimpleWeb::CaseInsensitiveMultimap headers {
       {"Location", path},
       {"X-Frame-Options", "DENY"},
-      {"Content-Security-Policy", "frame-ancestors 'none';"}
+      {"X-Content-Type-Options", "nosniff"},
+      {"Strict-Transport-Security", "max-age=31536000"},
+      {"Content-Security-Policy", WEB_UI_CSP}
     };
     response->write(SimpleWeb::StatusCode::redirection_temporary_redirect, headers);
   }
@@ -665,30 +777,51 @@ namespace confighttp {
       return false;
     }
 
+    if (!allow_auth_attempt(address)) {
+      response->write(SimpleWeb::StatusCode::client_error_too_many_requests);
+      return false;
+    }
+
     auto fg = util::fail_guard([&]() {
       send_unauthorized(response, request);
     });
 
     const auto auth = request->header.find("authorization");
     if (auth == request->header.end()) {
+      // A browser's first request for a protected page legitimately has no
+      // credentials yet. Counting it as a failed password attempt lets a
+      // normal page load lock out its own address.
       return false;
     }
 
     const auto &rawAuth = auth->second;
+    if (rawAuth.size() < "Basic "sv.size() || !boost::iequals(rawAuth.substr(0, "Basic "sv.size()), "Basic ")) {
+      record_auth_failure(address);
+      return false;
+    }
     auto authData = SimpleWeb::Crypto::Base64::decode(rawAuth.substr("Basic "sv.length()));
 
-    const auto index = static_cast<int>(authData.find(':'));
-    if (index >= authData.size() - 1) {
+    if (authData.empty()) {
+      record_auth_failure(address);
       return false;
     }
 
-    const auto username = authData.substr(0, index);
-    const auto password = authData.substr(index + 1);
-
-    if (const auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string(); !boost::iequals(username, config::sunshine.username) || hash != config::sunshine.password) {
+    const auto separator = authData.find(':');
+    if (separator == std::string::npos || separator + 1 >= authData.size()) {
+      record_auth_failure(address);
       return false;
     }
 
+    const auto username = authData.substr(0, separator);
+    const auto password = authData.substr(separator + 1);
+
+    if (!boost::iequals(username, config::sunshine.username) ||
+        !crypto::verify_password(password, config::sunshine.password, config::sunshine.salt)) {
+      record_auth_failure(address);
+      return false;
+    }
+
+    clear_auth_failures(address);
     fg.disable();
     return true;
   }
@@ -709,7 +842,9 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "application/json");
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
 
     response->write(code, tree.dump(), headers);
   }
@@ -731,7 +866,33 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "application/json");
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
+
+    response->write(code, tree.dump(), headers);
+  }
+
+  /**
+   * @brief Send a 500 response when a server-side persistence operation fails.
+   *
+   * This must not be reported as a 400: the request was valid, but the server
+   * could not write the file (disk full, ACL, read-only volume, etc.).
+   */
+  void internal_error(const resp_https_t &response, const std::string &error_message) {
+    constexpr auto code = SimpleWeb::StatusCode::server_error_internal_server_error;
+
+    nlohmann::json tree;
+    tree["status_code"] = code;
+    tree["status"] = false;
+    tree["error"] = error_message;
+
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("Content-Type", "application/json");
+    headers.emplace("X-Frame-Options", "DENY");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
 
     response->write(code, tree.dump(), headers);
   }
@@ -775,8 +936,9 @@ namespace confighttp {
     if (const auto auth = request->header.find("authorization"); !config::sunshine.username.empty() && auth != request->header.end()) {
       if (const auto &rawAuth = auth->second; rawAuth.rfind("Basic "sv, 0) == 0) {
         auto authData = SimpleWeb::Crypto::Base64::decode(rawAuth.substr("Basic "sv.length()));
-        if (const auto index = static_cast<int>(authData.find(':')); index < authData.size() - 1) {
-          return authData.substr(0, index);  // Return username
+        const auto separator = authData.find(':');
+        if (separator != std::string::npos && separator + 1 < authData.size()) {
+          return authData.substr(0, separator);  // Return username
         }
       }
     }
@@ -948,7 +1110,9 @@ namespace confighttp {
 
     // prevent click jacking
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
 
     response->write(content, headers);
   }
@@ -1016,7 +1180,9 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", mimeType->second);
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
     std::ifstream in(filePath.string(), std::ios::binary);
     response->write(SimpleWeb::StatusCode::success_ok, in, headers);
   }
@@ -1258,17 +1424,26 @@ namespace confighttp {
     std::stringstream ss;
     ss << request->content.rdbuf();
     try {
+      std::scoped_lock lock {apps_file_mutex};
+
       // TODO: Input Validation
       nlohmann::json output_tree;
       nlohmann::json input_tree = nlohmann::json::parse(ss);
       std::string file = file_handler::read_file(config::stream.file_apps.c_str());
-      BOOST_LOG(info) << file;
       nlohmann::json file_tree = nlohmann::json::parse(file);
 
       normalize_optional_app_fields(input_tree);
 
       auto &apps_node = file_tree["apps"];
       int index = input_tree["index"].get<int>();  // this will intentionally cause an exception if the provided value is the wrong type
+
+      // A stale browser tab can send an index that no longer exists. Treat it as
+      // a client error instead of silently rewriting the original list and
+      // reporting success.
+      if (index < -1 || (index >= 0 && static_cast<std::size_t>(index) >= apps_node.size())) {
+        bad_request(response, "Invalid application index");
+        return;
+      }
 
       // New apps must own a UUID before they reach proc::refresh(). Editing an
       // existing app without sending its UUID must keep the original identity,
@@ -1288,7 +1463,7 @@ namespace confighttp {
       } else {
         nlohmann::json newApps = nlohmann::json::array();
         for (size_t i = 0; i < apps_node.size(); ++i) {
-          if (i == index) {
+          if (i == static_cast<std::size_t>(index)) {
             newApps.push_back(input_tree);
           } else {
             newApps.push_back(apps_node[i]);
@@ -1297,7 +1472,11 @@ namespace confighttp {
         file_tree["apps"] = newApps;
       }
 
-      file_handler::write_file(config::stream.file_apps.c_str(), file_tree.dump(4));
+      if (file_handler::write_file_atomic(config::stream.file_apps.c_str(), file_tree.dump(4)) != 0) {
+        BOOST_LOG(error) << "SaveApp: unable to persist " << config::stream.file_apps;
+        internal_error(response, "Unable to persist application list");
+        return;
+      }
       proc::refresh(config::stream.file_apps);
 
       output_tree["status"] = true;
@@ -1335,6 +1514,8 @@ namespace confighttp {
     print_req(request);
 
     try {
+      std::scoped_lock lock {apps_file_mutex};
+
       std::stringstream ss;
       ss << request->content.rdbuf();
       const nlohmann::json input_tree = nlohmann::json::parse(ss);
@@ -1382,7 +1563,11 @@ namespace confighttp {
       }
 
       file_tree["apps"] = std::move(reordered_apps);
-      file_handler::write_file(config::stream.file_apps.c_str(), file_tree.dump(4));
+      if (file_handler::write_file_atomic(config::stream.file_apps.c_str(), file_tree.dump(4)) != 0) {
+        BOOST_LOG(error) << "ReorderApps: unable to persist " << config::stream.file_apps;
+        internal_error(response, "Unable to persist application order");
+        return;
+      }
       proc::refresh(config::stream.file_apps, false);
 
       nlohmann::json output_tree;
@@ -1440,6 +1625,8 @@ namespace confighttp {
     print_req(request);
 
     try {
+      std::scoped_lock lock {apps_file_mutex};
+
       nlohmann::json output_tree;
       nlohmann::json new_apps = nlohmann::json::array();
       const int index = std::stoi(request->path_match[1]);
@@ -1459,7 +1646,11 @@ namespace confighttp {
       }
       file_tree["apps"] = new_apps;
 
-      file_handler::write_file(config::stream.file_apps.c_str(), file_tree.dump(4));
+      if (file_handler::write_file_atomic(config::stream.file_apps.c_str(), file_tree.dump(4)) != 0) {
+        BOOST_LOG(error) << "DeleteApp: unable to persist " << config::stream.file_apps;
+        internal_error(response, "Unable to persist application list");
+        return;
+      }
       proc::refresh(config::stream.file_apps);
 
       output_tree["status"] = true;
@@ -1742,12 +1933,112 @@ namespace confighttp {
 #endif
 
     auto vars = config::parse_config(file_handler::read_file(config::sunshine.config_file.c_str()));
+    config::apply_default_server_commands(vars);
 
     for (auto &[name, value] : vars) {
       output_tree[name] = std::move(value);
     }
 
     send_response(response, output_tree);
+  }
+
+  /**
+   * @brief Get the cached Apollo update status.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/updates|:| GET|:| null}
+   */
+  void getUpdates(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+    send_response(response, updates::status());
+  }
+
+  /**
+   * @brief Run an Apollo update check immediately.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/updates/check|:| POST|:| {}}
+   */
+  void checkUpdates(const resp_https_t &response, const req_https_t &request) {
+    if (!check_content_type(response, request, "application/json")) {
+      return;
+    }
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    const std::string client_id = get_client_id(request);
+    if (!validate_csrf_token(response, request, client_id)) {
+      return;
+    }
+
+    print_req(request);
+    if (!updates::check_now()) {
+      const auto current_status = updates::status();
+      if (current_status.value("checking", false)) {
+        send_response(response, current_status);
+        return;
+      }
+
+      const auto error = current_status.value("error", std::string {});
+      bad_request(response, error.empty() ? "Unable to check for updates" : error);
+      return;
+    }
+
+    send_response(response, updates::status());
+  }
+
+  /**
+   * @brief Start an assisted Apollo update.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/updates/apply|:| POST|:| {"version":"1.0.3","allow_dirty":false}}
+   */
+  void applyUpdate(const resp_https_t &response, const req_https_t &request) {
+    if (!check_content_type(response, request, "application/json")) {
+      return;
+    }
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    const std::string client_id = get_client_id(request);
+    if (!validate_csrf_token(response, request, client_id)) {
+      return;
+    }
+
+    print_req(request);
+
+    try {
+      std::stringstream body;
+      body << request->content.rdbuf();
+      const auto input_tree = nlohmann::json::parse(body.str());
+      const auto version = input_tree.value("version", std::string {});
+      if (version.empty()) {
+        bad_request(response, "Update version is required");
+        return;
+      }
+
+      std::string error;
+      if (!updates::apply_async(version, input_tree.value("allow_dirty", false), error)) {
+        bad_request(response, error);
+        return;
+      }
+
+      nlohmann::json output_tree;
+      output_tree["status"] = true;
+      output_tree["message"] = "Update started";
+      send_response(response, output_tree);
+    } catch (const std::exception &e) {
+      bad_request(response, e.what());
+    }
   }
 
   /**
@@ -1801,6 +2092,8 @@ namespace confighttp {
     std::stringstream ss;
     ss << request->content.rdbuf();
     try {
+      std::scoped_lock lock {config_file_mutex};
+
       // TODO: Input Validation
       std::stringstream config_stream;
       nlohmann::json output_tree;
@@ -1814,7 +2107,11 @@ namespace confighttp {
         // we should migrate the config file to straight JSON and get rid of all this nonsense
         config_stream << k << " = " << (v.is_string() ? v.get<std::string>() : v.dump()) << std::endl;
       }
-      file_handler::write_file(config::sunshine.config_file.c_str(), config_stream.str());
+      if (file_handler::write_file_atomic(config::sunshine.config_file.c_str(), config_stream.str()) != 0) {
+        BOOST_LOG(error) << "SaveConfig: unable to persist " << config::sunshine.config_file;
+        internal_error(response, "Unable to persist configuration");
+        return;
+      }
       output_tree["status"] = true;
       send_response(response, output_tree);
     } catch (std::exception &e) {
@@ -1879,7 +2176,9 @@ namespace confighttp {
       SimpleWeb::CaseInsensitiveMultimap headers;
       headers.emplace("Content-Type", "image/png");
       headers.emplace("X-Frame-Options", "DENY");
-      headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+      headers.emplace("Content-Security-Policy", WEB_UI_CSP);
 
       response->write(SimpleWeb::StatusCode::success_ok, in, headers);
     } catch (std::exception &e) {
@@ -1944,8 +2243,11 @@ namespace confighttp {
       } else {
         auto data = SimpleWeb::Crypto::Base64::decode(input_tree.value("data", ""));
 
-        std::ofstream imgfile(path);
-        imgfile.write(data.data(), static_cast<int>(data.size()));
+        const std::string_view data_view {data.data(), data.size()};
+        if (file_handler::write_file_atomic(path.c_str(), data_view, false) != 0) {
+          internal_error(response, "Unable to persist cover image");
+          return;
+        }
       }
       output_tree["status"] = true;
       output_tree["path"] = path;
@@ -1974,7 +2276,9 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "text/plain");
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
     response->write(SimpleWeb::StatusCode::success_ok, content, headers);
   }
 
@@ -2029,13 +2333,20 @@ namespace confighttp {
       if (newUsername.empty()) {
         errors.emplace_back("Invalid Username");
       } else {
-        auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string();
-        if (config::sunshine.username.empty() || (boost::iequals(username, config::sunshine.username) && hash == config::sunshine.password)) {
+        if (config::sunshine.username.empty() ||
+            (boost::iequals(username, config::sunshine.username) &&
+             crypto::verify_password(password, config::sunshine.password, config::sunshine.salt))) {
           if (newPassword.empty() || newPassword != confirmPassword) {
             errors.emplace_back("Password Mismatch");
           } else {
-            http::save_user_creds(config::sunshine.credentials_file, newUsername, newPassword);
-            http::reload_user_creds(config::sunshine.credentials_file);
+            if (http::save_user_creds(config::sunshine.credentials_file, newUsername, newPassword) != 0) {
+              internal_error(response, "Unable to persist credentials");
+              return;
+            }
+            if (http::reload_user_creds(config::sunshine.credentials_file) != 0) {
+              internal_error(response, "Unable to reload credentials");
+              return;
+            }
             output_tree["status"] = true;
           }
         } else {
@@ -2722,7 +3033,9 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "image/x-icon");
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
     response->write(SimpleWeb::StatusCode::success_ok, in, headers);
   }
 
@@ -2738,7 +3051,9 @@ namespace confighttp {
     SimpleWeb::CaseInsensitiveMultimap headers;
     headers.emplace("Content-Type", "image/png");
     headers.emplace("X-Frame-Options", "DENY");
-    headers.emplace("Content-Security-Policy", "frame-ancestors 'none';");
+    headers.emplace("X-Content-Type-Options", "nosniff");
+    headers.emplace("Strict-Transport-Security", "max-age=31536000");
+    headers.emplace("Content-Security-Policy", WEB_UI_CSP);
     response->write(SimpleWeb::StatusCode::success_ok, in, headers);
   }
 
@@ -2939,6 +3254,9 @@ namespace confighttp {
     server.resource["^/api/clients/disconnect$"]["POST"] = disconnectClient;
     server.resource["^/api/config$"]["GET"] = getConfig;
     server.resource["^/api/config$"]["POST"] = saveConfig;
+    server.resource["^/api/updates$"]["GET"] = getUpdates;
+    server.resource["^/api/updates/check$"]["POST"] = checkUpdates;
+    server.resource["^/api/updates/apply$"]["POST"] = applyUpdate;
     server.resource["^/api/configLocale$"]["GET"] = getLocale;
     server.resource["^/api/covers/([0-9]+)$"]["GET"] = getCover;
     server.resource["^/api/covers/upload$"]["POST"] = uploadCover;

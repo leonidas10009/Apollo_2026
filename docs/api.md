@@ -86,6 +86,15 @@ curl -u user:pass -H "X-CSRF-Token: your_token_here" \
 ## POST /api/config
 @copydoc confighttp::saveConfig()
 
+## GET /api/updates
+@copydoc confighttp::getUpdates()
+
+## POST /api/updates/check
+@copydoc confighttp::checkUpdates()
+
+## POST /api/updates/apply
+@copydoc confighttp::applyUpdate()
+
 ## GET /api/covers/{index}
 @copydoc confighttp::getCover()
 

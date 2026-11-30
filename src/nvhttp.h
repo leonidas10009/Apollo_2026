@@ -541,6 +541,18 @@ namespace nvhttp {
     bool complete_pairing(std::string_view pairing_id, bool success);
 
     /**
+     * @brief Exercise the `/serverinfo` paired-client field builder without a socket.
+     *
+     * @param tree Response tree to populate.
+     * @param cert Verified paired-client record, or null to verify fail-closed behavior.
+     * @return `true` when client-specific fields were added.
+     */
+    bool apply_serverinfo_fields_for_test(
+      boost::property_tree::ptree &tree,
+      const crypto::p_named_cert_t &cert
+    );
+
+    /**
      * @brief Reload paired-client authorization state from the configured state file.
      */
     void reload_client_state();

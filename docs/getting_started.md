@@ -21,8 +21,9 @@ Apollo keeps the Sunshine 2026 streaming core and adds:
 - **Virtual display** with SudoVDA on Windows, including automatic client resolution,
   refresh-rate matching, HDR support, and per-client display persistence.
 - **Per-client permissions** for input, clipboard, file transfer, server commands, and app
-  actions. The first paired client receives full permissions; later clients receive a
-  restricted default set.
+  actions. The first paired client receives full permissions; later clients receive
+  **Launch Apps** and every input type by default, while clipboard, file transfer, and
+  server-command permissions stay disabled until enabled.
 - **Device management** in the Web UI (`Clients` page) for editing permissions, display mode
   overrides, virtual-display policy, and client connect/disconnect commands.
 - **App launch and close** from the Web UI, plus per-app virtual display, app identity,
@@ -33,6 +34,11 @@ Apollo keeps the Sunshine 2026 streaming core and adds:
   code and an optional manual host/port override.
 - **Global prep/state/server commands** and Apollo audio/video options exposed in the
   configuration UI, including the VideoToolbox software-encoder policy on macOS.
+- **Windows server command defaults** for Bubbles and safe shutdown, restart, and
+  cancel-shutdown actions. They are added only when no server command list exists.
+- **Update checks and assisted updates**: Apollo checks GitHub once per day, shows
+  dashboard, badge and system-tray notifications, and can install a SHA-256 verified
+  Windows portable update with backup and rollback. See [updates.md](updates.md).
 
 ## Binaries
 
@@ -535,11 +541,24 @@ overflow menu. Different versions of Windows may provide slightly different step
 > By using this package instead of the installer, performance will be reduced. This package is not
 > recommended for most users. No support will be provided!
 
+> [!CAUTION]
+> The portable package must not be extracted into a directory writable by non-administrators, and
+> the service must not run from a user profile, a removable drive or a synchronized folder. The
+> `config` directory contains the GameStream private key, the administrator password hash and the
+> paired-client state. Run `scripts\harden-acl.ps1 -RootDir "<extracted directory>"` from an elevated
+> PowerShell **before** installing the service, then verify that a standard user cannot write to the
+> directory.
+
 1. Download and extract the Apollo portable Windows package for your architecture from the
    [Apollo_2026 releases page](https://github.com/leonidas10009/Apollo_2026/releases).
 
 2. Open command prompt as administrator
-3. Firewall rules
+3. Harden permissions
+   ```powershell
+   cd "path\to\extracted\Apollo"
+   powershell -ExecutionPolicy Bypass -File .\scripts\harden-acl.ps1 -RootDir .
+   ```
+4. Firewall rules
 
    Install:
    ```bash
@@ -553,7 +572,7 @@ overflow menu. Different versions of Windows may provide slightly different step
    scripts/delete-firewall-rule.bat
    ```
 
-4. Windows service
+5. Windows service
 
    Install:
    ```bash

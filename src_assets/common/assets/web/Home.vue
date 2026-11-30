@@ -188,7 +188,20 @@
     <div class="dashboard-panel mb-4" v-if="version">
       <div class="dashboard-panel-header">
         <h3 class="dashboard-panel-title">{{ $t('dashboard.updates') }}</h3>
-        <span class="badge text-bg-secondary">v{{ version.version }}</span>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="badge text-bg-secondary">v{{ version.version }}</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="checkingUpdates" @click="checkForUpdates">
+            <RefreshCw :size="14" class="icon"></RefreshCw>
+            {{ checkingUpdates ? $t('index.checking_for_updates') : $t('index.check_for_updates') }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="updateMessage" class="alert my-3" :class="applyingUpdate ? 'alert-info' : 'alert-warning'">
+        {{ updateMessage }}
+      </div>
+      <div v-if="updateStatus?.error" class="alert alert-warning my-3">
+        {{ updateStatus.error }}
       </div>
 
       <div v-if="loading" class="my-3">
@@ -220,10 +233,22 @@
               <span>{{ $t('index.new_pre_release') }}</span>
               <h5 class="mb-0">{{ preReleaseVersion.release.name }}</h5>
             </div>
-            <a class="btn btn-success flex-shrink-0" :href="preReleaseVersion.release.html_url" target="_blank">
-              <download :size="18" class="icon"></download>
-              {{ $t('index.download') }}
-            </a>
+            <div class="d-flex gap-2 flex-shrink-0">
+              <a class="btn btn-success" :href="preReleaseVersion.release.html_url" target="_blank">
+                <download :size="18" class="icon"></download>
+                {{ $t('index.download') }}
+              </a>
+              <button
+                v-if="canApplyVersion(preReleaseVersion.release.tag_name)"
+                type="button"
+                class="btn btn-warning"
+                :disabled="applyingUpdate"
+                @click="applyUpdate"
+              >
+                <RefreshCw :size="18" class="icon"></RefreshCw>
+                {{ $t('index.update_now') }}
+              </button>
+            </div>
           </div>
 
           <div class="markdown-body release-notes" v-html="convertMarkdownToHtml(preReleaseVersion.release.body)"></div>
@@ -238,10 +263,22 @@
               <span>{{ $t('index.new_stable') }}</span>
               <h5 class="mb-0">{{ githubVersion.release.name }}</h5>
             </div>
-            <a class="btn btn-success flex-shrink-0" :href="githubVersion.release.html_url" target="_blank">
-              <download :size="18" class="icon"></download>
-              {{ $t('index.download') }}
-            </a>
+            <div class="d-flex gap-2 flex-shrink-0">
+              <a class="btn btn-success" :href="githubVersion.release.html_url" target="_blank">
+                <download :size="18" class="icon"></download>
+                {{ $t('index.download') }}
+              </a>
+              <button
+                v-if="canApplyVersion(githubVersion.release.tag_name)"
+                type="button"
+                class="btn btn-warning"
+                :disabled="applyingUpdate"
+                @click="applyUpdate"
+              >
+                <RefreshCw :size="18" class="icon"></RefreshCw>
+                {{ $t('index.update_now') }}
+              </button>
+            </div>
           </div>
 
           <div class="markdown-body release-notes" v-html="convertMarkdownToHtml(githubVersion.release.body)"></div>
@@ -257,9 +294,11 @@
 </template>
 
 <script>
+  import DOMPurify from 'dompurify'
   import { marked } from 'marked'
   import ResourceCard from './ResourceCard.vue'
   import SunshineVersion from './sunshine_version'
+  import { apiFetch } from './fetch_utils'
   import {
     AlertCircle,
     AlertTriangle,
@@ -276,6 +315,7 @@
     LifeBuoy,
     MonitorPlay,
     Package,
+    RefreshCw,
     Settings,
     Shield,
     Users,
@@ -308,6 +348,7 @@
       KeyRound,
       LifeBuoy,
       MonitorPlay,
+      RefreshCw,
       Settings,
       Shield,
       Users,
@@ -318,6 +359,12 @@
         githubVersion: null,
         notifyPreReleases: false,
         preReleaseVersion: null,
+        updateStatus: null,
+        checkingUpdates: false,
+        applyingUpdate: false,
+        updateMessage: '',
+        updatePollTimer: null,
+        updateStatusTimer: null,
         loading: true,
         logs: null,
         platform: "",
@@ -357,19 +404,8 @@
           console.error('Failed to fetch clients:', e);
         }
         console.debug("Version: ", this.version.version)
-        try {
-          const stableRelease = await fetch("https://api.github.com/repos/leonidas10009/Apollo_2026/releases/latest").then((r) => r.json());
-          this.githubVersion = new SunshineVersion(stableRelease, null);
-        } catch (e) {
-          console.debug("Stable release check unavailable:", e);
-        }
-        try {
-          const releases = await fetch("https://api.github.com/repos/leonidas10009/Apollo_2026/releases").then((r) => r.json());
-          const preRelease = Array.isArray(releases) ? releases.find(release => release.prerelease) : null;
-          this.preReleaseVersion = preRelease ? new SunshineVersion(preRelease, null) : null;
-        } catch (e) {
-          console.debug("Pre-release check unavailable:", e);
-        }
+        await this.loadUpdateStatus();
+        this.updateStatusTimer = globalThis.setInterval(() => this.loadUpdateStatus(), 5 * 60 * 1000);
 
         // Read the broker version on both platforms to identify development builds.
         if (this.platform === 'windows' || this.platform === 'macos') {
@@ -512,11 +548,18 @@
         return this.preReleaseVersion.isGreater(this.version) && this.preReleaseVersion.isGreater(this.githubVersion);
       },
       buildVersionIsDirty() {
-        if (!this.version) {
-          return false;
+        if (this.updateStatus) {
+          return this.updateStatus.current_dirty === true;
         }
-        return this.version.version?.split(".").length === 5 &&
-          this.version.version.includes("dirty")
+        return this.version?.version?.includes("dirty") ?? false;
+      },
+      updateRelease() {
+        return this.updateStatus?.update || null;
+      },
+      canApplySelectedUpdate() {
+        return this.platform === "windows" &&
+          this.updateStatus?.can_apply === true &&
+          !this.applyingUpdate;
       },
       /** Localization key describing the installed build compared with upstream releases. */
       versionStatusKey() {
@@ -626,9 +669,170 @@
         }
         return null;
       },
+      /**
+       * @brief Store an update status response and rebuild version helpers.
+       *
+       * @param {object} status Backend update status.
+       */
+      applyUpdateStatus(status) {
+        this.updateStatus = status;
+        const toVersion = (release) => new SunshineVersion({
+          ...release,
+          tag_name: release.tag_name || `v${release.version}`,
+        }, null);
+        this.githubVersion = status.stable ? toVersion(status.stable) : null;
+        this.preReleaseVersion = status.prerelease ? toVersion(status.prerelease) : null;
+        this.notifyPreReleases = status.notify_pre_releases === true;
+      },
+      /**
+       * @brief Load the cached update status from the backend.
+       */
+      async loadUpdateStatus() {
+        try {
+          const response = await fetch('./api/updates', { cache: 'no-store' });
+          if (!response.ok) return;
+          this.applyUpdateStatus(await response.json());
+          if (this.updateStatus?.last_result?.state === 'failed') {
+            this.updateMessage = this.$t('index.update_failed', {
+              message: this.updateStatus.last_result.message || '',
+            });
+          }
+        } catch (e) {
+          console.debug('Update status unavailable:', e);
+        }
+      },
+      /**
+       * @brief Ask the backend to check GitHub immediately.
+       */
+      async checkForUpdates() {
+        this.checkingUpdates = true;
+        this.updateMessage = '';
+        try {
+          const response = await apiFetch('./api/updates/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+          });
+          const status = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(status.error || this.$t('index.update_check_failed'));
+          }
+          this.applyUpdateStatus(status);
+        } catch (e) {
+          this.updateMessage = this.$t('index.update_failed', { message: e.message });
+        } finally {
+          this.checkingUpdates = false;
+        }
+      },
+      /**
+       * @brief Whether the given GitHub tag matches the backend update candidate.
+       *
+       * @param {string} tagName Release tag.
+       * @returns {boolean} Whether the update action applies to this release.
+       */
+      canApplyVersion(tagName) {
+        if (!this.canApplySelectedUpdate || !this.updateStatus?.update) {
+          return false;
+        }
+        return String(tagName || '').replace(/^v/i, '') === this.updateStatus.update.version;
+      },
+      /**
+       * @brief Start the verified assisted update.
+       */
+      async applyUpdate() {
+        const release = this.updateStatus?.update;
+        if (!release) {
+          return;
+        }
+        if (this.updateStatus.current_dirty && !globalThis.confirm(this.$t('index.update_confirm_dirty'))) {
+          return;
+        }
+        if (!globalThis.confirm(this.$t('index.update_confirm', { version: release.version }))) {
+          return;
+        }
+
+        this.applyingUpdate = true;
+        this.updateMessage = this.$t('index.update_started');
+        try {
+          const response = await apiFetch('./api/updates/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              version: release.version,
+              allow_dirty: this.updateStatus.current_dirty === true,
+            }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(result.error || this.$t('index.update_failed_generic'));
+          }
+          this.pollUpdateResult();
+        } catch (e) {
+          this.applyingUpdate = false;
+          this.updateMessage = this.$t('index.update_failed', { message: e.message });
+        }
+      },
+      /**
+       * @brief Poll the backend while the update script restarts Apollo.
+       */
+      pollUpdateResult() {
+        if (this.updatePollTimer) {
+          clearInterval(this.updatePollTimer);
+        }
+
+        const started = Date.now();
+        const previousVersion = this.updateStatus?.current_version;
+        this.updatePollTimer = setInterval(async () => {
+          if (Date.now() - started > 15 * 60 * 1000) {
+            clearInterval(this.updatePollTimer);
+            this.updatePollTimer = null;
+            this.applyingUpdate = false;
+            return;
+          }
+
+          try {
+            const response = await fetch('./api/updates', { cache: 'no-store' });
+            if (!response.ok) {
+              return;
+            }
+            const status = await response.json();
+            this.applyUpdateStatus(status);
+            if (status.last_result?.state === 'success' && status.current_version !== previousVersion) {
+              clearInterval(this.updatePollTimer);
+              this.updatePollTimer = null;
+              globalThis.location.reload();
+            } else if (status.last_result?.state === 'failed') {
+              clearInterval(this.updatePollTimer);
+              this.updatePollTimer = null;
+              this.applyingUpdate = false;
+              this.updateMessage = this.$t('index.update_failed', {
+                message: status.last_result.message || '',
+              });
+            }
+          } catch (e) {
+            // Apollo is restarting; keep polling until it comes back.
+          }
+        }, 5000);
+      },
       convertMarkdownToHtml(markdown) {
         if (!markdown) return '';
-        return marked.parse(markdown);
+        // Release notes come from a remote source. Marked deliberately does not
+        // sanitize HTML, so a compromised release body must never reach v-html.
+        return DOMPurify.sanitize(marked.parse(markdown), {
+          USE_PROFILES: { html: true },
+          FORBID_TAGS: ['style', 'form', 'input', 'button'],
+          FORBID_ATTR: ['style'],
+        });
+      }
+    },
+    beforeUnmount() {
+      if (this.updatePollTimer) {
+        clearInterval(this.updatePollTimer);
+        this.updatePollTimer = null;
+      }
+      if (this.updateStatusTimer) {
+        clearInterval(this.updateStatusTimer);
+        this.updateStatusTimer = null;
       }
     }
   }

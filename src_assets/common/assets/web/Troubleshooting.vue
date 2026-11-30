@@ -498,19 +498,19 @@
           <div class="troubleshooting-logs" ref="logsContainer">
             <div class="log-nav-overlay">
               <div class="log-nav-controls">
-                <button class="log-nav-btn" @click="scrollLogsTo('top')" title="Jump to Top">
+                <button class="log-nav-btn" @click="scrollLogsTo('top')" :title="$t('troubleshooting.log_jump_top')">
                   <chevrons-up :size="18" class="icon"></chevrons-up>
                 </button>
-                <button class="log-nav-btn" @click="navigateToLog('prev')" :disabled="!hasPrevLog" title="Previous Warning/Error">
+                <button class="log-nav-btn" @click="navigateToLog('prev')" :disabled="!hasPrevLog" :title="$t('troubleshooting.log_previous_error')">
                   <chevron-up :size="18" class="icon"></chevron-up>
                 </button>
-                <button class="log-nav-btn" @click="navigateToLog('next')" :disabled="!hasNextLog" title="Next Warning/Error">
+                <button class="log-nav-btn" @click="navigateToLog('next')" :disabled="!hasNextLog" :title="$t('troubleshooting.log_next_error')">
                   <chevron-down :size="18" class="icon"></chevron-down>
                 </button>
-                <button class="log-nav-btn" @click="scrollLogsTo('bottom')" title="Jump to Bottom">
+                <button class="log-nav-btn" @click="scrollLogsTo('bottom')" :title="$t('troubleshooting.log_jump_bottom')">
                   <chevrons-down :size="18" class="icon"></chevrons-down>
                 </button>
-                <button class="log-nav-btn" @click="copyLogs" title="Copy Logs">
+                <button class="log-nav-btn" @click="copyLogs" :title="$t('troubleshooting.copy_logs')">
                   <check :size="18" class="icon text-success" v-if="logsCopied"></check>
                   <copy :size="18" class="icon" v-else></copy>
                 </button>

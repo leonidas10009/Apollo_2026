@@ -63,6 +63,7 @@ constexpr auto CA_DIR = "credentials";  ///< Subdirectory under app data that st
 const std::string PRIVATE_KEY_FILE = std::string(CA_DIR) + "/cakey.pem";  ///< Relative path to the persisted private key PEM file.
 const std::string CERTIFICATE_FILE = std::string(CA_DIR) + "/cacert.pem";  ///< Relative path to the persisted certificate PEM file.
 const std::string APPS_JSON_PATH = platf::appdata().string() + "/apps.json";  ///< Default path to the applications JSON file.
+constexpr auto DEFAULT_SERVER_CMD_JSON = R"([{"name":"Bubbles","cmd":"bubbles.scr","elevated":false},{"name":"Apagar PC","cmd":"shutdown /s /t 5","elevated":true},{"name":"Reiniciar PC","cmd":"shutdown /r /t 5","elevated":true},{"name":"Cancelar apagado","cmd":"shutdown /a","elevated":true}])"sv;  ///< Windows server commands exposed by default.
 
 namespace config {
 
@@ -1101,13 +1102,27 @@ namespace config {
       file_content += '\n';
     }
     file_content += std::format("{} = {}\n", name, value);
-    if (file_handler::write_file(sunshine.config_file.c_str(), file_content) != 0) {
+    if (file_handler::write_file_atomic(sunshine.config_file.c_str(), file_content, false) != 0) {
       BOOST_LOG(warning) << "Failed to persist automatically selected config option '"sv << name << "'"sv;
       return false;
     }
 
     BOOST_LOG(info) << "Automatically selected config option '"sv << name << "' = "sv << value;
     return true;
+  }
+
+  bool apply_default_server_commands(config_map_t &vars) {
+#ifdef _WIN32
+    if (vars.contains("server_cmd")) {
+      return false;
+    }
+
+    vars.try_emplace("server_cmd", std::string {DEFAULT_SERVER_CMD_JSON});
+    return true;
+#else
+    (void) vars;
+    return false;
+#endif
   }
 
   bool select_all_gamepad_drivers_if_licensed(const bool virtualhid_licensed) {
@@ -2208,10 +2223,8 @@ namespace config {
 
       // Create empty config file if it does not exist
       if (!fs::exists(sunshine.config_file)) {
-        auto cfg_file = std::ofstream {sunshine.config_file};
-      #ifdef _WIN32
-        cfg_file << "server_cmd = [{\"name\":\"Bubbles\",\"cmd\":\"bubbles.scr\",\"elevated\":false}]\n";
-      #endif
+        std::ofstream cfg_file {sunshine.config_file};
+        (void) cfg_file;
       }
 
       // Read config file
@@ -2219,6 +2232,11 @@ namespace config {
 
       for (auto &[name, value] : cmd_vars) {
         vars.insert_or_assign(name, std::move(value));
+      }
+
+      // Persist the platform defaults when the user has never configured server commands.
+      if (apply_default_server_commands(vars)) {
+        persist_config_option_if_missing("server_cmd", DEFAULT_SERVER_CMD_JSON);
       }
 
       // Apply the config. Note: This will try to create any paths

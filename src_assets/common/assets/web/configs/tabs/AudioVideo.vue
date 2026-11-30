@@ -18,15 +18,15 @@ const props = defineProps({
   min_fps_factor: [String, Number],
 })
 
-const sudovdaStatus = {
-  '1': 'Unknown',
-  '0': 'Ready',
-  '-1': 'Uninitialized',
-  '-2': 'Version Incompatible',
-  '-3': 'Watchdog Failed'
-}
+const sudovdaStatus = computed(() => ({
+  '1': $t('config.sudovda_status_unknown'),
+  '0': $t('config.sudovda_status_ready'),
+  '-1': $t('config.sudovda_status_uninitialized'),
+  '-2': $t('config.sudovda_status_incompatible'),
+  '-3': $t('config.sudovda_status_watchdog_failed'),
+}))
 
-const currentDriverStatus = computed(() => sudovdaStatus[props.vdisplay])
+const currentDriverStatus = computed(() => sudovdaStatus.value[props.vdisplay])
 
 const config = ref(props.config)
 

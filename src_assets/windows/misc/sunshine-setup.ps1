@@ -286,7 +286,7 @@ if ($Action -eq "install") {
         -Color "Yellow"
     Write-Information ""
 
-    $totalSteps = 6
+    $totalSteps = 7
     $currentStep = 0
 
     # Reset permissions on the install directory
@@ -383,7 +383,31 @@ if ($Action -eq "install") {
         -Emoji "⚙️"
     Write-Information ""
 
-    # 3. Add firewall rules
+    # 3. Harden permissions after migration. The config directory contains the
+    #    private key and paired-client state, so this must fail closed.
+    $currentStep++
+    Write-Progress `
+        -Activity "Installing Sunshine" `
+        -Status "Hardening configuration permissions" `
+        -PercentComplete (($currentStep / $totalSteps) * 100)
+    $hardenAclScript = Join-Path $RootDir "scripts\harden-acl.ps1"
+    if (-not (Test-Path -LiteralPath $hardenAclScript)) {
+        throw "Required security script not found: $hardenAclScript"
+    }
+    Write-LogMessage -Message "Applying least-privilege permissions" -Level "Step"
+    try {
+        & $hardenAclScript -RootDir $RootDir
+        if (-not $?) {
+            throw "harden-acl.ps1 reported an error"
+        }
+        Write-LogMessage -Message "  V Done" -Level "Success"
+    } catch {
+        Write-LogMessage -Message "  X Permission hardening failed: $($_.Exception.Message)" -Level "Error"
+        throw
+    }
+    Write-Information ""
+
+    # 4. Add firewall rules
     $currentStep++
     Write-Progress `
         -Activity "Installing Sunshine" `
@@ -396,7 +420,7 @@ if ($Action -eq "install") {
         -Emoji "🛡️"
     Write-Information ""
 
-    # 4. Install service
+    # 5. Install service
     $currentStep++
     Write-Progress `
         -Activity "Installing Sunshine" `
@@ -409,7 +433,7 @@ if ($Action -eq "install") {
         -Emoji "⚡"
     Write-Information ""
 
-    # 5. Configure autostart
+    # 6. Configure autostart
     $currentStep++
     Write-Progress `
         -Activity "Installing Sunshine" `

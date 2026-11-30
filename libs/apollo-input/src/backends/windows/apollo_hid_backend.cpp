@@ -496,12 +496,21 @@ namespace apollo::input::detail {
           callback(rumble);
         }
 
+        if (parsed->lightbar) {
+          last_red_ = parsed->red;
+          last_green_ = parsed->green;
+          last_blue_ = parsed->blue;
+          has_lightbar_color_ = true;
+        }
+
         if (parsed->lightbar || parsed->player_leds != 0) {
           Feedback led;
           led.type = FeedbackType::led;
-          led.led_red = parsed->red;
-          led.led_green = parsed->green;
-          led.led_blue = parsed->blue;
+          // A player-LED-only report must not reset the lightbar to black. Keep
+          // the last color when the report does not carry RGB data.
+          led.led_red = has_lightbar_color_ ? last_red_ : parsed->red;
+          led.led_green = has_lightbar_color_ ? last_green_ : parsed->green;
+          led.led_blue = has_lightbar_color_ ? last_blue_ : parsed->blue;
           led.player_leds = parsed->player_leds;
           callback(led);
         }
@@ -525,6 +534,10 @@ namespace apollo::input::detail {
       AnalogDeadzone deadzone_ {};  ///< Analog filter configuration.
       std::uint16_t report_timestamp_ {};  ///< DS4 report timestamp.
       std::uint8_t touch_packet_ {};  ///< DS4 touch packet counter.
+      std::uint8_t last_red_ {};  ///< Last lightbar red value.
+      std::uint8_t last_green_ {};  ///< Last lightbar green value.
+      std::uint8_t last_blue_ {};  ///< Last lightbar blue value.
+      bool has_lightbar_color_ {};  ///< True after the first RGB report.
       std::mutex feedback_mutex_;  ///< Protects callback and worker flags.
       std::condition_variable feedback_cv_;  ///< Wakes the feedback worker.
       FeedbackCallback feedback_;  ///< User callback.

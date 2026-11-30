@@ -13,6 +13,9 @@
 #include <string>
 #include <utility>
 
+// lib includes
+#include <nlohmann/json.hpp>
+
 // local includes
 #include <src/config.h>
 #include <src/file_handler.h>
@@ -78,6 +81,39 @@ TEST(ConfigDefaultsTest, PreservesAmdEncoderNumericDefaults) {
   EXPECT_EQ(config::video.amd.amd_quality_hevc, 5);
   EXPECT_EQ(config::video.amd.amd_quality_av1, 70);
   EXPECT_EQ(config::video.amd.amd_coder, 0);
+}
+
+TEST(ConfigDefaultsTest, AddsWindowsServerCommandsOnlyWhenMissing) {
+#ifdef _WIN32
+  config::config_map_t vars;
+  ASSERT_TRUE(config::apply_default_server_commands(vars));
+  ASSERT_TRUE(vars.contains("server_cmd"));
+
+  const auto commands = nlohmann::json::parse(vars.at("server_cmd"));
+  ASSERT_EQ(commands.size(), 4);
+
+  EXPECT_EQ(commands.at(0).at("name").get<std::string>(), "Bubbles");
+  EXPECT_EQ(commands.at(0).at("cmd").get<std::string>(), "bubbles.scr");
+  EXPECT_FALSE(commands.at(0).at("elevated").get<bool>());
+
+  EXPECT_EQ(commands.at(1).at("name").get<std::string>(), "Apagar PC");
+  EXPECT_EQ(commands.at(1).at("cmd").get<std::string>(), "shutdown /s /t 5");
+  EXPECT_TRUE(commands.at(1).at("elevated").get<bool>());
+
+  EXPECT_EQ(commands.at(2).at("name").get<std::string>(), "Reiniciar PC");
+  EXPECT_EQ(commands.at(2).at("cmd").get<std::string>(), "shutdown /r /t 5");
+  EXPECT_TRUE(commands.at(2).at("elevated").get<bool>());
+
+  EXPECT_EQ(commands.at(3).at("name").get<std::string>(), "Cancelar apagado");
+  EXPECT_EQ(commands.at(3).at("cmd").get<std::string>(), "shutdown /a");
+  EXPECT_TRUE(commands.at(3).at("elevated").get<bool>());
+
+  vars["server_cmd"] = "[]";
+  EXPECT_FALSE(config::apply_default_server_commands(vars));
+  EXPECT_EQ(vars.at("server_cmd"), "[]");
+#else
+  GTEST_SKIP() << "Default server commands are Windows-specific";
+#endif
 }
 
 using NvencPresetNameParam = std::pair<int, std::string_view>;

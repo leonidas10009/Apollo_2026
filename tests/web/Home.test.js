@@ -7,7 +7,7 @@ vi.mock('../../src_assets/common/assets/web/ResourceCard.vue', () => ({
 
 import Home from '../../src_assets/common/assets/web/Home.vue'
 
-async function mountHome(platform, { developmentVersion = true, licensed = true, serviceAvailable = true, gamepadDriver = 'virtualhid', permissions = [], apps = [], currentApp = '', clients = [] } = {}) {
+async function mountHome(platform, { developmentVersion = true, licensed = true, serviceAvailable = true, gamepadDriver = 'virtualhid', permissions = [], apps = [], currentApp = '', clients = [], updateStatus = null } = {}) {
   vi.stubGlobal('fetch', vi.fn(async url => {
     if (url === './api/config') {
       return { json: async () => ({ platform, controller: 'enabled', gamepad_driver: gamepadDriver, version: '2026.927.1200' }) }
@@ -34,6 +34,33 @@ async function mountHome(platform, { developmentVersion = true, licensed = true,
     }
     if (url === './api/logs') {
       return { text: async () => '' }
+    }
+    if (url === './api/updates') {
+      return {
+        ok: true,
+        json: async () => updateStatus || ({
+          status: true,
+          current_version: '2026.927.1200',
+          current_dirty: false,
+          platform,
+          notify_pre_releases: false,
+          checking: false,
+          applying: false,
+          apply_supported: platform === 'windows',
+          can_apply: false,
+          update_available: false,
+          update: null,
+          stable: {
+            version: '2026.927.1200',
+            tag_name: 'v2026.927.1200',
+            name: 'Apollo 2026.927.1200',
+            body: 'Release notes',
+            html_url: 'https://example.test/release',
+          },
+          prerelease: null,
+          last_result: null,
+        }),
+      }
     }
     if (url === 'https://api.github.com/repos/leonidas10009/Apollo_2026/releases/latest') {
       return { json: async () => ({ tag_name: 'v2026.927.1200' }) }
@@ -117,6 +144,19 @@ describe('development broker home notice', () => {
     wrapper.unmount()
   })
 
+  it('sanitizes release notes before rendering them with v-html', async () => {
+    const wrapper = await mountHome('windows')
+
+    const html = wrapper.vm.convertMarkdownToHtml(
+      '<p>safe</p><img src="x" onerror="alert(1)"><script>alert(2)</script>'
+    )
+
+    expect(html).toContain('safe')
+    expect(html).not.toContain('onerror')
+    expect(html).not.toContain('<script')
+    wrapper.unmount()
+  })
+
   it('summarizes paired devices, applications and the running app', async () => {
     const wrapper = await mountHome('windows', {
       apps: [
@@ -137,6 +177,37 @@ describe('development broker home notice', () => {
     expect(wrapper.text()).toContain('Test Host')
     expect(wrapper.text()).toContain('Steam Deck')
     expect(wrapper.text()).toContain('Living Room TV')
+    wrapper.unmount()
+  })
+
+  it('offers the assisted update when a newer release is available', async () => {
+    const release = {
+      version: '2026.928.1200',
+      tag_name: 'v2026.928.1200',
+      name: 'Apollo 2026.928.1200',
+      body: 'Release notes',
+      html_url: 'https://example.test/release',
+    }
+    const wrapper = await mountHome('windows', {
+      updateStatus: {
+        status: true,
+        current_version: '2026.927.1200',
+        current_dirty: false,
+        platform: 'windows',
+        notify_pre_releases: false,
+        checking: false,
+        applying: false,
+        apply_supported: true,
+        can_apply: true,
+        update_available: true,
+        update: release,
+        stable: release,
+        prerelease: null,
+        last_result: null,
+      },
+    })
+
+    expect(wrapper.text()).toContain('index.update_now')
     wrapper.unmount()
   })
 })

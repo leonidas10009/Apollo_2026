@@ -1064,6 +1064,37 @@ namespace system_tray {
     tray_update(&tray);
   }
 
+  void update_tray_update_available(std::string version) {
+    const std::scoped_lock lock(tray_state_mutex());
+    if (!tray_initialized_state().load()) {
+      return;
+    }
+
+    tray.notification_title = nullptr;
+    tray.notification_text = nullptr;
+    tray.notification_cb = nullptr;
+    tray.notification_icon = nullptr;
+    tray.icon = tray.allIconPaths[0];
+    tray_update(&tray);
+
+    static std::string msg;
+    msg = std::format("Apollo {} is available. Click here to open the Web UI and update.", version);
+  #ifdef _WIN32
+    static std::string msg_acp;
+    msg_acp = utf8ToAcp(msg);
+    tray.notification_text = msg_acp.c_str();
+  #else
+    tray.notification_text = msg.c_str();
+  #endif
+    tray.notification_title = "Apollo Update Available";
+    tray.notification_icon = tray.allIconPaths[0];
+    tray.tooltip = PROJECT_NAME;
+    tray.notification_cb = []() {
+      launch_ui();
+    };
+    tray_update(&tray);
+  }
+
   // Threading functions available on all platforms
   /**
    * @brief Run the managed system tray event loop.

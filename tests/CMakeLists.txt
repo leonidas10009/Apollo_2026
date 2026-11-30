@@ -280,6 +280,14 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC ${SUNSHINE_DEFINITIONS} ${TEST
 target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${SUNSHINE_COMPILE_OPTIONS}>;$<$<COMPILE_LANGUAGE:CUDA>:${SUNSHINE_COMPILE_OPTIONS_CUDA};-std=c++17>)  # cmake-lint: disable=C0301
 target_link_options(${PROJECT_NAME} PRIVATE ${SUNSHINE_LINK_OPTIONS})
 
+# Register the test executable with CTest so local builds and CI can use the
+# standard `ctest --output-on-failure` entry point instead of relying on the
+# developer to find and run a 700 MB binary by hand.
+add_test(NAME test_sunshine COMMAND ${PROJECT_NAME})
+set_tests_properties(test_sunshine PROPERTIES
+        TIMEOUT 900
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+
 if (WIN32)
     # Compile the utility test with the SDK 13.1 implementation namespace and headers.
     set_source_files_properties(unit/test_nvenc_utils.cpp PROPERTIES

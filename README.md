@@ -13,12 +13,14 @@
 - [Apollo 2026 releases](https://github.com/leonidas10009/Apollo_2026/releases)
 - [Artemis 2026 Android client](https://github.com/leonidas10009/Artemis-2026/releases)
 - [Configuration reference](docs/configuration.md)
+- [Update guide](docs/updates.md)
 
 ## Major features:
 
 - [x] Built-in Virtual Display with HDR support that matches the resolution/framerate config of your client automatically
 - [x] Modern responsive Web UI with a host dashboard, sidebar navigation, command palette (`Ctrl+K`), and theme switcher
 - [x] Permission management for clients
+- [x] Built-in update checker with dashboard and tray notifications, plus verified assisted updates on Windows
 - [x] Clipboard sync
 - [x] Commands for client connection/disconnection (checkout [Auto pause/resume games](https://github.com/ClassicOldSong/Apollo/wiki/Auto-pause-resume-games))
 - [x] Input only mode
@@ -69,8 +71,8 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 **Apollo 2026 1.0.2** is the current release, based on Sunshine `2026.1116.25010`.
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP.
-- Native tests: **948 tests / 935 pass / 13 skipped / 0 failed** (last recorded run).
-- Web UI: **258 tests pass**; `npm audit` reports 0 vulnerabilities.
+- Native tests: **964 tests / 950 pass / 14 skipped / 0 failed** (CTest, last recorded run).
+- Web UI: **262 tests pass**; `npm audit` reports 0 vulnerabilities.
 - Remote server commands: authenticated `POST /servercmd?index=N` for power actions
   from Artemis without starting a stream.
 - SudoVDA is bundled and installed by the Windows installer.
@@ -92,6 +94,7 @@ primary reference:
 - [Getting started](docs/getting_started.md)
 - [Status](docs/status.md)
 - [Configuration](docs/configuration.md)
+- [Updates](docs/updates.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [API](docs/api.md)
 - [Building](docs/building.md)
@@ -112,7 +115,7 @@ Currently Virtual Display support is Windows only, Linux support is planned and 
 Check out the [Wiki](https://github.com/ClassicOldSong/Apollo/wiki/Permission-System)
 
 > [!NOTE]
-> The **FIRST** client paired with Apollo will be granted with FULL permissions, then other newly paired clients will only be granted with `View Streams` and `List Apps` permission. If you encounter `Permission Denied` error when trying to launch any app, go check the permission for that device and grant `Launch Apps` permission. The same applies to the situation when you find that you can't move mouse or type with keyboard on newly paired clients, grant the corresponding client `Mouse Input` and `Keyboard Input` permissions.
+> The **FIRST** client paired with Apollo will be granted with FULL permissions, then other newly paired clients will be granted `Launch Apps` and every input type (controller, touch, pen, mouse, and keyboard) by default. Clipboard, file transfer, and server-command permissions stay disabled until enabled. If you encounter `Permission Denied` error when trying to use one of those operations, grant the corresponding permission to that device.
 
 ## About Virtual Display
 

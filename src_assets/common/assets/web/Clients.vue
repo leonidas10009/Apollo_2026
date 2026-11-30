@@ -213,7 +213,7 @@
     _allow_view: 0x06000000,
     _all_actions: 0x07000000,
 
-    _default: 0x03000000,
+    _default: 0x07001F00,
     _no: 0x00000000,
     _all: 0x071F1F00,
   }

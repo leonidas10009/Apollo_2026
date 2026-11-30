@@ -1,0 +1,80 @@
+name: Native Windows
+
+# The hosted runner is intentionally limited to pushes to main and manual runs
+# until the native build has a warm dependency cache. Pull requests still get
+# the fast Web UI/Pester/structure checks from ci.yml; a failed native build on
+# main is visible and blocks the release tag workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "native-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: C++ build and CTest
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@40677d36a502eb2cf0fb808cc9dec31bf6152638  # v2.28.0
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: |
+            git
+            mingw-w64-ucrt-x86_64-boost
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-qt6-static
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-MinHook
+
+      - name: Setup native Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Configure
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTS=ON \
+            -DGIT_EXECUTABLE="C:/Program Files/Git/cmd/git.exe"
+
+      - name: Build host tests
+        shell: msys2 {0}
+        run: cmake --build build --target test_sunshine -j 2
+
+      - name: Run CTest
+        shell: msys2 {0}
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Upload CTest log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: native-windows-ctest
+          path: |
+            build/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore

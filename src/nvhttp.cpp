@@ -8,6 +8,7 @@
 // standard includes
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <chrono>
 #include <exception>
 #include <filesystem>
@@ -79,11 +80,159 @@ namespace nvhttp {
   static std::chrono::time_point<std::chrono::steady_clock> otp_creation_time;
 
   /**
+   * @brief A client certificate verified for one specific TCP connection.
+   *
+   * `last_verified_named_cert` was a process-wide global. Two clients could
+   * complete their TLS handshakes in either order, and a request from the
+   * first connection could then be authorized as the second client. The map
+   * below binds the verified identity to the peer endpoint of the connection
+   * that actually presented the certificate.
+   */
+  struct verified_client_t {
+    p_named_cert_t cert;  ///< Paired-client record that passed TLS verification.
+    std::chrono::steady_clock::time_point expires;  ///< Bound lifetime of the entry.
+  };
+
+  std::mutex &verified_clients_mutex() {
+    static std::mutex mutex;
+    return mutex;
+  }
+
+  std::unordered_map<std::string, verified_client_t> verified_clients;  ///< Verified identity by peer endpoint.
+  constexpr auto VERIFIED_CLIENT_TTL = std::chrono::hours(1);  ///< Maximum lifetime of a connection identity.
+  constexpr std::size_t MAX_VERIFIED_CLIENTS = 4096;  ///< Hard bound that fails closed under connection floods.
+
+  /**
+   * @brief Normalize an IP address so IPv4-mapped IPv6 and plain IPv4 match.
+   */
+  std::string normalized_address(const boost::asio::ip::address &address) {
+    if (address.is_v6()) {
+      const auto v6 = address.to_v6();
+      if (v6.is_v4_mapped()) {
+        const auto bytes = v6.to_bytes();
+        const boost::asio::ip::address_v4::bytes_type v4_bytes {
+          bytes[12],
+          bytes[13],
+          bytes[14],
+          bytes[15]
+        };
+        return boost::asio::ip::address_v4(v4_bytes).to_string();
+      }
+    }
+    return address.to_string();
+  }
+
+  /**
+   * @brief Build the per-connection key used by the verified-client cache.
+   */
+  std::string endpoint_key(const boost::asio::ip::tcp::endpoint &endpoint) {
+    return std::format("{}:{}", normalized_address(endpoint.address()), endpoint.port());
+  }
+
+  /**
+   * @brief Remove expired entries and enforce the hard cache bound.
+   */
+  void prune_verified_clients_unlocked(std::chrono::steady_clock::time_point now) {
+    for (auto it = verified_clients.begin(); it != verified_clients.end();) {
+      if (it->second.expires <= now) {
+        it = verified_clients.erase(it);
+      } else {
+        ++it;
+      }
+    }
+    if (verified_clients.size() > MAX_VERIFIED_CLIENTS) {
+      // A flood must fail closed, not evict a legitimate identity and keep an
+      // attacker-controlled one.
+      verified_clients.clear();
+    }
+  }
+
+  /**
+   * @brief Bind a verified client identity to its ASIO connection endpoint.
+   */
+  void remember_verified_client(const boost::asio::ip::tcp::endpoint &endpoint, p_named_cert_t cert) {
+    if (!cert) {
+      return;
+    }
+
+    const auto now = std::chrono::steady_clock::now();
+    std::scoped_lock lock {verified_clients_mutex()};
+    prune_verified_clients_unlocked(now);
+    verified_clients[endpoint_key(endpoint)] = {std::move(cert), now + VERIFIED_CLIENT_TTL};
+  }
+
+  /**
+   * @brief Drop a connection identity after a failed verification.
+   */
+  void forget_verified_client(const boost::asio::ip::tcp::endpoint &endpoint) {
+    std::scoped_lock lock {verified_clients_mutex()};
+    verified_clients.erase(endpoint_key(endpoint));
+  }
+
+  /**
+   * @brief Invalidate all cached connection identities after pairing state changes.
+   */
+  void clear_verified_clients() {
+    std::scoped_lock lock {verified_clients_mutex()};
+    verified_clients.clear();
+  }
+
+  /**
+   * @brief Fixed-window rate limiting for the remote server-command endpoint.
+   *
+   * A paired client should not be able to turn a power endpoint into a denial
+   * of service by spamming shutdown/restart commands.
+   */
+  struct server_cmd_rate_t {
+    std::chrono::steady_clock::time_point window_start;  ///< Start of the current window.
+    unsigned count {};  ///< Commands accepted in the current window.
+  };
+
+  std::mutex &server_cmd_rate_mutex() {
+    static std::mutex mutex;
+    return mutex;
+  }
+
+  std::unordered_map<std::string, server_cmd_rate_t> server_cmd_rates;
+
+  /**
+   * @brief Return whether a client may issue another server command now.
+   *
+   * @param client_key Stable client identity (UUID preferred, name as fallback).
+   * @return `true` when the request is within the per-window budget.
+   */
+  bool allow_server_command(std::string client_key) {
+    constexpr auto WINDOW = std::chrono::seconds(10);
+    constexpr unsigned MAX_COMMANDS = 5;
+
+    const auto now = std::chrono::steady_clock::now();
+    std::scoped_lock lock {server_cmd_rate_mutex()};
+    auto &entry = server_cmd_rates[std::move(client_key)];
+    if (entry.window_start.time_since_epoch().count() == 0 || now - entry.window_start >= WINDOW) {
+      entry.window_start = now;
+      entry.count = 0;
+    }
+    return ++entry.count <= MAX_COMMANDS;
+  }
+
+  /**
    * @brief Get the mutex protecting paired-client authorization state.
    *
    * @return Mutex serializing paired-client state and certificate authorization changes.
    */
   std::mutex &client_auth_mutex() {
+    static std::mutex mutex;
+    return mutex;
+  }
+
+  /**
+   * @brief Get the mutex serializing writes to the paired-client state file.
+   *
+   * `save_state()` can be reached from client management handlers, pairing and
+   * shutdown paths. The file lock is held only for the atomic replacement, so
+   * it never nests with authorization callbacks.
+   */
+  std::mutex &state_file_mutex() {
     static std::mutex mutex;
     return mutex;
   }
@@ -106,9 +255,21 @@ namespace nvhttp {
       context.set_options(boost::asio::ssl::context::no_tlsv1_1);
       context.use_certificate_chain_file(certification_file);
       context.use_private_key_file(private_key_file, boost::asio::ssl::context::pem);
+
+      // Client authentication is bound to the TLS handshake. Session resumption
+      // or tickets could skip the verify callback, leaving no per-connection
+      // identity for /servercmd. Force a full handshake on every connection.
+      SSL_CTX_set_session_cache_mode(context.native_handle(), SSL_SESS_CACHE_OFF);
+      SSL_CTX_set_options(context.native_handle(), SSL_OP_NO_TICKET);
+#if OPENSSL_VERSION_NUMBER >= 0x10101000L
+      // TLS 1.3 tickets are controlled separately from SSL_OP_NO_TICKET. If a
+      // client resumes a session, the verify callback may not see a certificate
+      // and the per-connection identity would be missing.
+      SSL_CTX_set_num_tickets(context.native_handle(), 0);
+#endif
     }
 
-    std::function<int(SSL *)> verify;  ///< Callback that validates a client's TLS certificate after handshake.
+    std::function<int(SSL *, p_named_cert_t &)> verify;  ///< Callback that validates a client's TLS certificate after handshake.
     std::function<void(std::shared_ptr<Response>, std::shared_ptr<Request>)> on_verify_failed;  ///< Handler used to return the pairing challenge when client verification fails.
 
   protected:
@@ -137,11 +298,27 @@ namespace nvhttp {
      */
     void handle_handshake(const std::shared_ptr<Session> &session, const SimpleWeb::error_code &ec) {
       if (!ec) {
-        if (verify && !verify(session->connection->socket->native_handle())) {
-          this->write(session, on_verify_failed);
-        } else {
-          this->read(session);
+        if (verify) {
+          boost::system::error_code endpoint_error;
+          const auto endpoint = session->connection->socket->lowest_layer().remote_endpoint(endpoint_error);
+
+          p_named_cert_t named_cert_p;
+          if (!verify(session->connection->socket->native_handle(), named_cert_p)) {
+            if (!endpoint_error) {
+              forget_verified_client(endpoint);
+            }
+            this->write(session, on_verify_failed);
+            return;
+          }
+          if (named_cert_p && !endpoint_error) {
+            // The ASIO endpoint is the same value returned by
+            // Request::remote_endpoint() by the HTTP handler. Do not derive it
+            // from the OpenSSL BIO: Boost.Asio may use a memory BIO, for which
+            // SSL_get_fd() is not a usable socket descriptor.
+            remember_verified_client(endpoint, std::move(named_cert_p));
+          }
         }
+        this->read(session);
       } else if (this->on_error) {
         this->on_error(session->request, ec);
       }
@@ -218,9 +395,6 @@ namespace nvhttp {
   }
 
   std::atomic<uint32_t> session_id_counter;  ///< Monotonic counter used to allocate GameStream session IDs.
-
-  // Set by TLS verify callback, read by launch/resume handler (single-threaded HTTPS server)
-  p_named_cert_t last_verified_named_cert;  ///< Paired-client record matching the last verified certificate. // NOSONAR(cpp:S5421): intentionally mutable global
 
   /**
    * @brief Case-insensitive map used for HTTP headers and query parameters.
@@ -388,11 +562,12 @@ namespace nvhttp {
     root["root"]["named_devices"] = named_cert_nodes;
 
     try {
-      std::ofstream out(config::nvhttp.file_state);
-      out << root.dump(4);  // Pretty-print with an indent of 4 spaces.
+      std::scoped_lock lock {state_file_mutex()};
+      if (file_handler::write_file_atomic(config::nvhttp.file_state.c_str(), root.dump(4)) != 0) {
+        BOOST_LOG(error) << "Couldn't write "sv << config::nvhttp.file_state;
+      }
     } catch (std::exception &e) {
       BOOST_LOG(error) << "Couldn't write "sv << config::nvhttp.file_state << ": "sv << e.what();
-      return;
     }
   }
 
@@ -427,6 +602,10 @@ namespace nvhttp {
 
       cert_chain.add(named_cert_p);
     }
+
+    // Existing connections no longer have a guaranteed-current authorization
+    // snapshot. Force them to present their certificate again.
+    clear_verified_clients();
   }
 
   /**
@@ -1122,14 +1301,40 @@ namespace nvhttp {
   };
 
   /**
-   * @brief Return the paired-client record authenticated for the current GameStream connection.
+   * @brief Return the paired-client record authenticated for this GameStream connection.
+   *
+   * The TLS verify callback records the verified identity under the peer
+   * endpoint of the connection that presented the certificate. Looking up the
+   * request's endpoint avoids authorizing a request with another connection's
+   * certificate, which was possible with the previous process-wide global.
    *
    * @param request HTTP request data from the client.
-   * @return Record matching the certificate accepted by the TLS verify callback, or an empty pointer.
+   * @return Record matching this request's TLS connection, or an empty pointer.
    */
   inline p_named_cert_t get_verified_cert(req_https_t request) {
-    static_cast<void>(request);
-    return last_verified_named_cert;
+    if (!request) {
+      return nullptr;
+    }
+
+    const auto endpoint = request->remote_endpoint();
+    const auto key = endpoint_key(endpoint);
+    const auto now = std::chrono::steady_clock::now();
+
+    std::scoped_lock lock {verified_clients_mutex()};
+    const auto it = verified_clients.find(key);
+    if (it == verified_clients.end()) {
+      return nullptr;
+    }
+    if (it->second.expires <= now || !it->second.cert || !it->second.cert->enabled) {
+      verified_clients.erase(it);
+      return nullptr;
+    }
+
+    // Long streaming sessions keep using the same TLS connection. Refresh the
+    // deadline on access so an active session does not lose its identity after
+    // an hour, while abandoned entries still expire.
+    it->second.expires = now + VERIFIED_CLIENT_TTL;
+    return it->second.cert;
   }
 
   /**
@@ -1484,6 +1689,60 @@ namespace nvhttp {
    * @param response HTTP response object to populate.
    * @param request HTTP request data from the client.
    */
+  /**
+   * @brief Add the paired-client permission fields to a `/serverinfo` response.
+   *
+   * This helper deliberately returns `false` for an empty client record instead
+   * of dereferencing it. `/serverinfo` was the crash site when the old global
+   * certificate cache missed, so the fail-closed contract is now testable in
+   * isolation.
+   *
+   * @param tree Response tree receiving `Permission`, `ServerCommand` and
+   *             Windows virtual-display fields.
+   * @param named_cert_p Verified paired-client record, or null.
+   * @return `true` when client-specific fields were added.
+   */
+  bool apply_serverinfo_client_fields(pt::ptree &tree, const p_named_cert_t &named_cert_p) {
+    if (!named_cert_p) {
+      return false;
+    }
+
+    // The production handler has already populated `root` with host metadata,
+    // but keeping this helper self-contained makes the regression test and any
+    // future caller unable to trigger the old "No such node (root)" crash.
+    if (tree.find("root") == tree.not_found()) {
+      tree.put_child("root", pt::ptree {});
+    }
+
+    if (!!(named_cert_p->perm & PERM::server_cmd)) {
+      pt::ptree &root_node = tree.get_child("root");
+
+      if (config::sunshine.server_cmds.size() > 0) {
+        // Broadcast server_cmds
+        for (const auto &cmd : config::sunshine.server_cmds) {
+          pt::ptree cmd_node;
+          cmd_node.put_value(cmd.cmd_name);
+          root_node.push_back(std::make_pair("ServerCommand", cmd_node));
+        }
+      }
+    } else {
+      BOOST_LOG(debug) << "Permission Get ServerCommand denied for [" << named_cert_p->name << "] (" << (uint32_t) named_cert_p->perm << ")";
+    }
+
+    tree.put("root.Permission", std::to_string((uint32_t) named_cert_p->perm));
+
+#ifdef _WIN32
+    tree.put("root.VirtualDisplayCapable", true);
+    if (!!(named_cert_p->perm & PERM::_all_actions)) {
+      tree.put("root.VirtualDisplayDriverReady", proc::vDisplayDriverStatus == VDISPLAY::DRIVER_STATUS::OK);
+    } else {
+      tree.put("root.VirtualDisplayDriverReady", true);
+    }
+#endif
+
+    return true;
+  }
+
   template<class T>
   void serverinfo(std::shared_ptr<typename SimpleWeb::ServerBase<T>::Response> response, std::shared_ptr<typename SimpleWeb::ServerBase<T>::Request> request) {
     print_req<T>(request);
@@ -1518,31 +1777,12 @@ namespace nvhttp {
       tree.put("root.mac", platf::get_mac_address(net::addr_to_normalized_string(local_endpoint.address())));
 
       auto named_cert_p = get_verified_cert(request);
-      if (!!(named_cert_p->perm & PERM::server_cmd)) {
-        pt::ptree& root_node = tree.get_child("root");
-
-        if (config::sunshine.server_cmds.size() > 0) {
-          // Broadcast server_cmds
-          for (const auto& cmd : config::sunshine.server_cmds) {
-            pt::ptree cmd_node;
-            cmd_node.put_value(cmd.cmd_name);
-            root_node.push_back(std::make_pair("ServerCommand", cmd_node));
-          }
-        }
-      } else {
-        BOOST_LOG(debug) << "Permission Get ServerCommand denied for [" << named_cert_p->name << "] (" << (uint32_t)named_cert_p->perm << ")";
+      if (!named_cert_p) {
+        response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+        response->close_connection_after_response = true;
+        return;
       }
-
-      tree.put("root.Permission", std::to_string((uint32_t)named_cert_p->perm));
-
-    #ifdef _WIN32
-      tree.put("root.VirtualDisplayCapable", true);
-      if (!!(named_cert_p->perm & PERM::_all_actions)) {
-        tree.put("root.VirtualDisplayDriverReady", proc::vDisplayDriverStatus == VDISPLAY::DRIVER_STATUS::OK);
-      } else {
-        tree.put("root.VirtualDisplayDriverReady", true);
-      }
-    #endif
+      apply_serverinfo_client_fields(tree, named_cert_p);
     } else {
       tree.put("root.mac", "00:00:00:00:00:00");
       tree.put("root.Permission", "0");
@@ -1674,6 +1914,11 @@ namespace nvhttp {
     apps.put("<xmlattr>.status_code", 200);
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
     if (!!(named_cert_p->perm & PERM::_all_actions)) {
       auto current_appid = proc::proc.running();
       auto should_hide_inactive_apps = config::input.enable_input_only_mode && current_appid > 0 && current_appid != proc::input_only_app_id;
@@ -1771,6 +2016,11 @@ namespace nvhttp {
     bool is_input_only = config::input.enable_input_only_mode && (appid == proc::input_only_app_id || (appuuid_str == REMOTE_INPUT_UUID));
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
     auto perm = PERM::launch;
 
     BOOST_LOG(verbose) << "Launching app [" << appid_str << "] with UUID [" << appuuid_str << "]";
@@ -1970,6 +2220,11 @@ namespace nvhttp {
     });
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
     if (!(named_cert_p->perm & PERM::_allow_view)) {
       BOOST_LOG(debug) << "Permission ViewApp denied for [" << named_cert_p->name << "] (" << (uint32_t)named_cert_p->perm << ")";
 
@@ -2087,6 +2342,11 @@ namespace nvhttp {
     });
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
     if (!(named_cert_p->perm & PERM::launch)) {
       BOOST_LOG(debug) << "Permission CancelApp denied for [" << named_cert_p->name << "] (" << (uint32_t)named_cert_p->perm << ")";
 
@@ -2125,6 +2385,11 @@ namespace nvhttp {
     });
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
 
     if (!(named_cert_p->perm & PERM::_all_actions)) {
       BOOST_LOG(debug) << "Permission Get AppAsset denied for [" << named_cert_p->name << "] (" << (uint32_t)named_cert_p->perm << ")";
@@ -2151,6 +2416,11 @@ namespace nvhttp {
     print_req<SunshineHTTPS>(request);
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
 
     if (
       !(named_cert_p->perm & PERM::_allow_view)
@@ -2199,6 +2469,11 @@ namespace nvhttp {
     print_req<SunshineHTTPS>(request);
 
     auto named_cert_p = get_verified_cert(request);
+    if (!named_cert_p) {
+      response->write(SimpleWeb::StatusCode::client_error_unauthorized);
+      response->close_connection_after_response = true;
+      return;
+    }
 
     if (
       !(named_cert_p->perm & PERM::_allow_view)
@@ -2270,6 +2545,14 @@ namespace nvhttp {
       return;
     }
 
+    const auto rate_key = named_cert_p->uuid.empty() ? named_cert_p->name : named_cert_p->uuid;
+    if (!allow_server_command(rate_key)) {
+      BOOST_LOG(warning) << "Rate limit exceeded for server command from [" << named_cert_p->name << "]";
+      response->write(SimpleWeb::StatusCode::client_error_too_many_requests);
+      response->close_connection_after_response = true;
+      return;
+    }
+
     auto args = request->parse_query_string();
     auto index_str = get_arg(args, "index");
     if (index_str.empty()) {
@@ -2279,7 +2562,17 @@ namespace nvhttp {
     }
 
     try {
-      auto index = std::stoul(std::string(index_str));
+      std::size_t index = 0;
+      const auto *begin = index_str.data();
+      const auto *end = begin + index_str.size();
+      const auto [ptr, ec] = std::from_chars(begin, end, index);
+      if (ec != std::errc {} || ptr != end) {
+        BOOST_LOG(warning) << "Invalid server command index [" << index_str << "]";
+        response->write(SimpleWeb::StatusCode::client_error_bad_request);
+        response->close_connection_after_response = true;
+        return;
+      }
+
       if (index >= config::sunshine.server_cmds.size()) {
         BOOST_LOG(warning) << "Invalid server command index: " << index;
 
@@ -2342,7 +2635,7 @@ namespace nvhttp {
     http_server_t http_server;
 
     // Verify certificates after establishing connection
-    https_server.verify = [](SSL *ssl) {
+    https_server.verify = [](SSL *ssl, p_named_cert_t &named_cert_out) {
       crypto::x509_t x509 {
 #if OPENSSL_VERSION_MAJOR >= 3
         SSL_get1_peer_certificate(ssl)
@@ -2382,7 +2675,7 @@ namespace nvhttp {
       }
 
       verified = true;
-      last_verified_named_cert = named_cert_p;
+      named_cert_out = named_cert_p;
 
       return true;
     };
@@ -2654,11 +2947,18 @@ namespace nvhttp {
       pair<SimpleWeb::HTTP>(std::move(response), std::move(request));
     }
 
+    bool apply_serverinfo_fields_for_test(
+      pt::ptree &tree,
+      const crypto::p_named_cert_t &cert
+    ) {
+      return apply_serverinfo_client_fields(tree, cert);
+    }
+
     void reset_client_state() {
       std::lock_guard lock {client_auth_mutex()};
       client_root = {};
       cert_chain.clear();
-      last_verified_named_cert.reset();
+      clear_verified_clients();
     }
 
     std::string add_client(const std::string &name, std::string cert, bool enabled) {

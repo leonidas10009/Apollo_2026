@@ -10,9 +10,10 @@
 ### Client permissions
 
 Apollo manages permissions per paired client. The first client paired with the host
-receives full permissions. Later clients receive only **View Streams** and **List Apps** by
-default. If a client cannot launch an app or cannot send keyboard, mouse, touch, pen, or
-controller input, review its permissions:
+receives full permissions. Later clients receive **Launch Apps** and all input types
+(controller, touch, pen, mouse, and keyboard) by default; clipboard, file transfer, and
+server-command permissions stay disabled. If a client cannot launch an app or cannot send
+keyboard, mouse, touch, pen, or controller input, review its permissions:
 
 1. Open **Clients** in the Apollo Web UI.
 2. Select the edit button next to the device.
@@ -23,6 +24,25 @@ controller input, review its permissions:
 The same page lets you unpair a device, disconnect an active session, set a display mode
 override (`WidthxHeightxFPS`, for example `1920x1080x59.94`), force a virtual display, and
 configure client connect/disconnect commands.
+
+### Updates
+
+Apollo checks the GitHub release channel once per day and shows the result in
+**Home → Updates**, in the top-bar badge and, when a new release is found, in the
+system tray. Use **Check for updates** to refresh it manually.
+
+If a release is listed but **Update now** is missing or the update fails:
+
+- Assisted updates are currently available only on Windows.
+- Apollo must run as the service or as administrator and be able to write to its
+  installation directory.
+- The release must publish a Windows portable ZIP and a SHA-256 digest. Apollo
+  refuses packages without a verified digest.
+- A local development build (`-dirty`) asks for explicit confirmation before it is
+  replaced.
+- Review `updates\last-update.json` and the `updates\update-*.log` file for details.
+
+See [updates.md](updates.md) for the full behavior.
 
 ### OTP pairing
 

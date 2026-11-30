@@ -11,6 +11,8 @@ project(Apollo VERSION 1.0.2
         DESCRIPTION "Self-hosted game stream host for Artemis"
         HOMEPAGE_URL "https://github.com/leonidas10009/Apollo_2026")
 
+
+
 # Minimum separately installed Virtual HID Broker version supported by this build.
 set(LIBVIRTUALHID_MINIMUM_VERSION "2026.914.1218.10")
 list(APPEND SUNSHINE_DEFINITIONS LIBVIRTUALHID_MINIMUM_VERSION="${LIBVIRTUALHID_MINIMUM_VERSION}")
@@ -67,6 +69,12 @@ include(${CMAKE_MODULE_PATH}/prep/build_version.cmake)
 # cmake build flags
 include(${CMAKE_MODULE_PATH}/prep/options.cmake)
 include(${CMAKE_MODULE_PATH}/prep/static_qt.cmake)
+
+# CTest must be enabled in the top-level directory so `ctest --test-dir build`
+# discovers the tests registered by the tests/ subdirectory.
+if(BUILD_TESTS)
+    enable_testing()
+endif()
 
 # initial prep
 include(${CMAKE_MODULE_PATH}/prep/init.cmake)

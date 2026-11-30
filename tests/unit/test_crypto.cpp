@@ -59,6 +59,35 @@ TEST(CryptoTest, GeneratedCredentialsExposeSubjectAndVerifySignatures) {
   ASSERT_TRUE(crypto::verify256(cert, payload, {reinterpret_cast<const char *>(signature.data()), signature.size()}));
 }
 
+TEST(CryptoTest, DefaultClientPermissionsAllowLaunchAndEveryInputType) {
+  using enum crypto::PERM;
+
+  const auto permission = static_cast<std::uint32_t>(_default);
+  EXPECT_EQ(permission, 0x07001F00u);
+  EXPECT_NE(static_cast<std::uint32_t>(_default & launch), 0u);
+  EXPECT_EQ(static_cast<std::uint32_t>(_default & _all_inputs), static_cast<std::uint32_t>(_all_inputs));
+  EXPECT_EQ(static_cast<std::uint32_t>(_default & _all_opeiations), 0u);
+}
+
+TEST(CryptoTest, PasswordHashesUsePbkdf2AndVerifyInConstantTime) {
+  const auto first = crypto::hash_password("correct horse battery staple");
+  const auto second = crypto::hash_password("correct horse battery staple");
+
+  ASSERT_TRUE(first.starts_with("pbkdf2-sha256$"));
+  ASSERT_TRUE(second.starts_with("pbkdf2-sha256$"));
+  EXPECT_NE(first, second);  // Fresh salt per hash.
+  EXPECT_TRUE(crypto::verify_password("correct horse battery staple", first, ""));
+  EXPECT_FALSE(crypto::verify_password("wrong password", first, ""));
+}
+
+TEST(CryptoTest, LegacySha256PasswordHashesStillVerify) {
+  constexpr std::string_view salt = "legacy-test-salt";
+  const auto legacy = util::hex(crypto::hash("legacy password" + std::string {salt})).to_string();
+
+  EXPECT_TRUE(crypto::verify_password("legacy password", legacy, salt));
+  EXPECT_FALSE(crypto::verify_password("wrong password", legacy, salt));
+}
+
 TEST(CryptoTest, CertificateSignaturePreservesBinaryBytes) {
   constexpr std::uint32_t key_bits = 2048;
   const auto creds = crypto::gen_creds("Sunshine Signature Test", key_bits);

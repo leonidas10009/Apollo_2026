@@ -100,11 +100,19 @@ namespace http {
 
     auto salt = crypto::rand_alphabet(16);
     outputTree["username"] = username;
+    // Retain a salt field for older readers; the PBKDF2 verifier below is
+    // self-contained and does not depend on it.
     outputTree["salt"] = salt;
-    outputTree["password"] = util::hex(crypto::hash(password + salt)).to_string();
+    outputTree["password"] = crypto::hash_password(password);
+    if (outputTree["password"].get<std::string>().empty()) {
+      BOOST_LOG(error) << "error deriving the password verifier"sv;
+      return -1;
+    }
     try {
-      std::ofstream out(file);
-      out << outputTree.dump(4);  // Pretty-print with an indent of 4 spaces.
+      if (file_handler::write_file_atomic(file.c_str(), outputTree.dump(4)) != 0) {
+        BOOST_LOG(error) << "error writing to the credentials file, perhaps try this again as an administrator?"sv;
+        return -1;
+      }
     } catch (std::exception &e) {
       BOOST_LOG(error) << "error writing to the credentials file, perhaps try this again as an administrator? Details: "sv << e.what();
       return -1;
@@ -179,13 +187,13 @@ namespace http {
       return -1;
     }
 
-    if (file_handler::write_file(pkey.c_str(), creds.pkey)) {
-      BOOST_LOG(error) << "Couldn't open ["sv << config::nvhttp.pkey << ']';
+    if (file_handler::write_file_atomic(pkey.c_str(), creds.pkey, false)) {
+      BOOST_LOG(error) << "Couldn't write ["sv << config::nvhttp.pkey << ']';
       return -1;
     }
 
-    if (file_handler::write_file(cert.c_str(), creds.x509)) {
-      BOOST_LOG(error) << "Couldn't open ["sv << config::nvhttp.cert << ']';
+    if (file_handler::write_file_atomic(cert.c_str(), creds.x509, false)) {
+      BOOST_LOG(error) << "Couldn't write ["sv << config::nvhttp.cert << ']';
       return -1;
     }
 

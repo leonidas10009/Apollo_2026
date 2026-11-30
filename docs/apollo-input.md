@@ -6,6 +6,9 @@ projects.
 
 > This document is the reference for the library. The application status is tracked in
 > [status.md](status.md).
+>
+> Integration plan for Apollo 2026 (Spanish):
+> [PLAN_APOLLO_INPUT_SERVIDOR.md](PLAN_APOLLO_INPUT_SERVIDOR.md).
 
 ## Why a separate library
 
@@ -126,7 +129,7 @@ motion, paddles and misc buttons reported by the client.
 
 | Backend | Platform | Profiles | IMU | Touchpad | Feedback | Notes |
 |---|---|---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 | DS4/DS5 | DS4/DS5 rumble + lightbar; Xbox rumble; player LEDs | Requires Apollo HID driver 0.1.0.6+ (protocol 2) |
+| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4 native; DS5 compatibility offsets | DS4 native; DS5 compatibility offsets | DS4/DS5 rumble + lightbar; Xbox rumble; player LEDs | Requires Apollo HID driver 0.1.0.6+ (protocol 2). Xbox profiles are HID, not XInput |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; others via `create_compatible()` | DS4 | DS4 | Rumble, DS4 lightbar | Requires the ViGEmBus driver |
 | uinput | Linux | All built-in profiles | No | No | Not implemented | Requires `/dev/uinput` access |
 | null | All | All | No | No | No | Does nothing; useful for tests |
@@ -148,6 +151,22 @@ The Apollo HID backend uses the project's own UMDF2 + VHF driver. It supports:
   not remove another.
 - Slots are scoped to the handle; `AUTO_SLOT` asks the driver for the lowest
   free slot.
+
+> **Verified 2026-11-29:** the PS5 profile enumerates as `054C:0CE6`, produces
+> 64-byte HID reports and appears in DirectInput, but uses DS4 offsets rather
+> than the native DualSense layout (touchpad, IMU, battery, triggers and
+> adaptive triggers are not native). Xbox One/Series produce 17-byte HID
+> reports and work in DirectInput, but **XInput does not see them**
+> (`XInputGetState` = 1167); use ViGEmBus for XInput. The DS4 touchpad encoding
+> is shifted one byte from the public layout. See
+> `apollo HID/docs/AUDIT-2026-11-29.md`.
+
+Reference for a future native DualSense implementation:
+[DualSenseClient](https://github.com/DualSenseClient/DualSenseClient)
+(C#/.NET, GPL-3.0). It documents the 64-byte USB and 78-byte Bluetooth input
+reports, the 47-byte output payload, adaptive-trigger effect blocks and the
+Bluetooth CRC seeds. Use it as a specification; direct code reuse has GPL
+implications for the MIT `apollo HID` driver.
 
 Select it explicitly:
 

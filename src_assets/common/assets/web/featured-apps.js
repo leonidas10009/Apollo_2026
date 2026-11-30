@@ -16,6 +16,8 @@ export const FEATURED_APPS = [
   {
     id: 'artemis-2026',
     name: 'Artemis 2026',
+    taglineKey: 'featured.artemis_2026_tagline',
+    descriptionKey: 'featured.artemis_2026_description',
     tagline: 'Android and Android TV client for Apollo 2026',
     description:
       'The official Artemis client for Apollo 2026. It includes the Apollo interface, ' +

@@ -133,6 +133,13 @@ namespace system_tray {
    */
   void update_tray_client_connected(std::string client_name);
 
+  /**
+   * @brief Show a notification when a newer Apollo release is available.
+   *
+   * @param version Available release version.
+   */
+  void update_tray_update_available(std::string version);
+
 #if defined(_WIN32) || defined(__APPLE__)
   /**
    * @brief Update the Virtual HID Broker license submenu and optional notification.

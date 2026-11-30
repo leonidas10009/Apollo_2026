@@ -1427,7 +1427,9 @@ namespace proc {
 
     if (file_version < last_version) {
       migration_v2(fileTree);
-      file_handler::write_file(fileName.c_str(), fileTree.dump(4));
+      if (file_handler::write_file_atomic(fileName.c_str(), fileTree.dump(4)) != 0) {
+        BOOST_LOG(warning) << "Couldn't persist migrated application list ["sv << fileName << ']';
+      }
     }
   }
 

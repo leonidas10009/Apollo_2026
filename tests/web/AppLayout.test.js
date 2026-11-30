@@ -13,11 +13,17 @@ const RouterLinkStub = {
  *
  * @returns {Promise<import('@vue/test-utils').VueWrapper>} Mounted shell.
  */
-async function mountLayout() {
+async function mountLayout(updateStatus = { update_available: false, update: null }) {
   vi.stubGlobal('fetch', vi.fn(async url => {
     if (url === './api/config') {
       return {
         json: async () => ({ version: '2026.927.1200', platform: 'windows' }),
+      }
+    }
+    if (url === './api/updates') {
+      return {
+        ok: true,
+        json: async () => updateStatus,
       }
     }
     throw new Error(`Unexpected fetch: ${url}`)
@@ -62,6 +68,18 @@ describe('application shell', () => {
     expect(wrapper.get('.app-host-name').text()).toBe('localhost')
     expect(wrapper.text()).toContain('v2026.927.1200')
     expect(wrapper.text()).toContain('windows')
+    wrapper.unmount()
+  })
+
+  it('shows the update badge when a newer release is available', async () => {
+    const { wrapper } = await mountLayout({
+      update_available: true,
+      update: { version: '1.0.3' },
+    })
+
+    const badge = wrapper.get('.app-update-badge')
+    expect(badge.text()).toContain('1.0.3')
+    expect(badge.attributes('href')).toBe('/')
     wrapper.unmount()
   })
 

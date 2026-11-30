@@ -43,6 +43,7 @@
 #include "platform/permissions.h"
 #include "process.h"
 #include "system_tray.h"
+#include "updates.h"
 #include "upnp.h"
 #include "uuid.h"
 #include "video.h"
@@ -577,6 +578,8 @@ int main(int argc, char *argv[]) {
 #endif
   }
 
+  std::jthread updateThread {updates::run};
+
 #ifdef __APPLE__
   std::jthread macos_audio_permission_requester;
   if (!permission_restart_needed) {
@@ -606,6 +609,12 @@ int main(int argc, char *argv[]) {
   if (permission_watcher.joinable()) {
     permission_watcher.join();
   }
+
+  updateThread.request_stop();
+  if (updateThread.joinable()) {
+    updateThread.join();
+  }
+
 #ifdef __APPLE__
   if (macos_audio_permission_requester.joinable()) {
     macos_audio_permission_requester.join();
@@ -615,6 +624,10 @@ int main(int argc, char *argv[]) {
   httpThread.join();
   configThread.join();
   rtspThread.join();
+
+  // Join an in-flight assisted-update worker only after the Web UI has stopped
+  // accepting new update requests.
+  updates::shutdown();
 
   task_pool.stop();
   task_pool.join();

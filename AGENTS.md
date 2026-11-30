@@ -1,12 +1,14 @@
 ## Build and tests
 
-On Windows we use msys2 and ucrt64 to compile.
-Prefix Windows build and test commands with `C:\msys64\msys2_shell.cmd -defterm -here -no-start -ucrt64 -c`.
+On Windows we use msys2 and ucrt64 to compile. This workstation installs MSYS2 at
+`C:\Users\Leonidas\msys64`; substitute the equivalent MSYS2 root on another machine.
+Prefix Windows build and test commands with `C:\Users\Leonidas\msys64\msys2_shell.cmd -defterm -here -no-start -ucrt64 -c`.
 
 Prefix build directories with `cmake-build-`.
 
-The test executable is named `test_sunshine` and will be located inside the `tests` directory within
-the build directory.
+The test executable is named `test_sunshine`, is registered with CTest as `test_sunshine`, and
+lives inside the `tests` directory within the build directory. Run it through
+`ctest --test-dir <build-directory> --output-on-failure` so the same path is used locally and in CI.
 
 The project uses gtest as a test framework.
 
@@ -35,6 +37,18 @@ After changing dependency declarations or the submodule revision, run `uv lock` 
 
 After native code changes, run `uv run --locked lb-update-clang-format` from the repository root. The command is
 provided by `third-party/lizardbyte-common`; inspect the resulting diff for unrelated formatting changes.
+
+## Security invariants
+
+- Do not use process-wide mutable state for the authenticated GameStream
+  client certificate. Bind the verified certificate to the request's ASIO
+  connection endpoint in `SunshineHTTPSServer::handle_handshake`.
+- Do not derive the connection identity from `SSL_get_fd()`: Boost.Asio may use
+  a memory BIO and return an unusable descriptor.
+- `/serverinfo` and every handler that calls `get_verified_cert()` must fail
+  closed when the record is missing; never dereference it unconditionally.
+- Keep `NvhttpServerinfoTest` and the CTest regression suite green. A host that
+  disappears from Artemis after an auth change is a release blocker.
 
 ## Code style and documentation
 

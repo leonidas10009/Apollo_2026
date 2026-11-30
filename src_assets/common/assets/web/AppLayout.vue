@@ -92,6 +92,16 @@
             <kbd>Ctrl K</kbd>
           </button>
 
+          <RouterLink
+            v-if="updateAvailable"
+            class="app-update-badge"
+            to="/"
+            :title="$t('index.update_available')"
+          >
+            <RefreshCw :size="16"></RefreshCw>
+            <span>{{ updateVersion }}</span>
+          </RouterLink>
+
           <RouterLink class="app-pin-button" to="/pin">
             <KeyRound :size="16"></KeyRound>
             <span>{{ $t('app_shell.pair_device') }}</span>
@@ -183,7 +193,7 @@
 </template>
 
 <script>
-import { CircleUserRound, Gamepad2, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, Search, Settings, Shield, Star, Users, X } from '@lucide/vue'
+import { CircleUserRound, Gamepad2, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, RefreshCw, Search, Settings, Shield, Star, Users, X } from '@lucide/vue'
 import ThemeToggle from './ThemeToggle.vue'
 import Notification from './Notification.vue'
 
@@ -214,6 +224,7 @@ export default {
     LogOut,
     Menu,
     Notification,
+    RefreshCw,
     Search,
     Settings,
     Shield,
@@ -231,6 +242,9 @@ export default {
       paletteOpen: false,
       paletteQuery: '',
       platform: '',
+      updateAvailable: false,
+      updateTimer: null,
+      updateVersion: '',
       version: '',
     }
   },
@@ -296,9 +310,15 @@ export default {
   mounted() {
     globalThis.addEventListener('keydown', this.handleKeydown)
     this.loadHostSummary()
+    this.loadUpdateStatus()
+    this.updateTimer = globalThis.setInterval(() => this.loadUpdateStatus(), 15 * 60 * 1000)
   },
   beforeUnmount() {
     globalThis.removeEventListener('keydown', this.handleKeydown)
+    if (this.updateTimer) {
+      globalThis.clearInterval(this.updateTimer)
+      this.updateTimer = null
+    }
   },
   methods: {
     /**
@@ -385,6 +405,22 @@ export default {
         this.hostName = config.sunshine_name || this.hostName
       } catch (error) {
         console.error('Failed to load host summary:', error)
+      }
+    },
+    /**
+     * @brief Fetch the cached update status for the top-bar badge.
+     */
+    async loadUpdateStatus() {
+      try {
+        const response = await fetch('./api/updates', { cache: 'no-store' })
+        if (!response.ok) {
+          return
+        }
+        const status = await response.json()
+        this.updateAvailable = status.update_available === true
+        this.updateVersion = status.update?.version || ''
+      } catch (error) {
+        console.debug('Failed to load update status:', error)
       }
     },
     logout() {

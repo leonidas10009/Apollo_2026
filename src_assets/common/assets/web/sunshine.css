@@ -3380,6 +3380,27 @@ p {
     margin-left: auto;
 }
 
+.app-update-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+    border-radius: var(--radius-md);
+    background-color: var(--color-warning-light);
+    color: var(--color-warning);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.app-update-badge:hover {
+    border-color: var(--color-warning);
+    color: var(--color-warning-hover);
+}
+
 .app-icon-button {
     display: inline-flex;
     align-items: center;

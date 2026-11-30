@@ -109,7 +109,7 @@ namespace crypto {
     _allow_view      = view | launch,    // If no view permission is granted, disconnect the device upon permission update
     _all_actions     = list | view | launch,
 
-    _default         = view | list,      // Default permissions for new clients
+    _default         = _all_actions | _all_inputs, // Default permissions for new clients: launch and all input types
     _no              = 0,                // No permissions are granted
     _all             = _all_inputs | _all_opeiations | _all_actions, // All current permissions
   };
@@ -159,6 +159,36 @@ namespace crypto {
    * @return The SHA-256 hash of the plaintext.
    */
   sha256_t hash(const std::string_view &plaintext);
+
+  /**
+   * @brief Derive a password verifier using PBKDF2-HMAC-SHA256.
+   *
+   * The returned string is self-describing:
+   * `pbkdf2-sha256$<iterations>$<salt-hex>$<derived-key-hex>`.
+   * A fresh 128-bit salt is generated for every call.
+   *
+   * @param password Plaintext password.
+   * @return Encoded verifier, or an empty string when OpenSSL fails.
+   */
+  std::string hash_password(const std::string_view password);
+
+  /**
+   * @brief Verify a password against a stored verifier.
+   *
+   * Supports both the current PBKDF2 format and the legacy
+   * `hex(SHA-256(password + salt))` format, so existing installations keep
+   * working while new passwords are written with the stronger KDF.
+   *
+   * @param password Plaintext password.
+   * @param stored_hash Encoded verifier from the credentials/state file.
+   * @param legacy_salt Salt used by the legacy SHA-256 format.
+   * @return `true` when the password matches.
+   */
+  bool verify_password(
+    const std::string_view password,
+    const std::string_view stored_hash,
+    const std::string_view legacy_salt
+  );
 
   /**
    * @brief Derive the AES key used by the pairing protocol.
