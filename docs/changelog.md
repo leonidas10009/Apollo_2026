@@ -18,6 +18,24 @@
 - Added assisted Windows updates from the portable ZIP: SHA-256 verification,
   backup, service restart and rollback. See [updates.md](updates.md).
 
+### Security and reliability
+
+- Web UI passwords now use PBKDF2-HMAC-SHA256 with a per-password salt, a
+  constant-time verifier and a compatibility path for legacy SHA-256 hashes.
+  Failed logins are rate limited without counting ordinary unauthenticated page
+  loads.
+- Configuration, app lists, paired-client state and credentials are written
+  atomically with backups; invalid app indexes are rejected instead of silently
+  rewriting the list.
+- GameStream client identity is bound to the TLS connection that presented the
+  certificate, missing identities fail closed, TLS session resumption is disabled
+  and active connections refresh their identity deadline.
+- Release notes are sanitized with DOMPurify. The Content-Security-Policy keeps
+  the GameDB/IGDB cover picker and remote release-note images working while
+  blocking script injection, and responses include HSTS and `nosniff`.
+- The assisted Windows updater verifies the GitHub asset digest, survives the
+  service job-object lifetime, writes status atomically and rolls back on failure.
+
 ### Localization
 
 - Completed the Spanish localization catalog (202 missing keys added) and removed
