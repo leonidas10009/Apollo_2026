@@ -5,9 +5,9 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](https://github.com/leonidas10009/Apollo_2026/releases)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leonidas10009)
 
-**Apollo 2026** is a self-hosted, low-latency game streaming host for **Moonlight**, **Artemis 2026**, and **Sunshine** clients. It supports AMD, Intel, and NVIDIA hardware encoding, software encoding, native client resolution, HDR virtual displays, and a modern Web UI for pairing and configuration from any browser.
+**Apollo 2026** is a self-hosted, low-latency game streaming host for **Moonlight**, **Artemis 2026**, **Artemis TV**, and **Sunshine** clients. It supports AMD, Intel, and NVIDIA hardware encoding, software encoding, native client resolution, HDR virtual displays, and a modern Web UI for pairing and configuration from any browser.
 
-**Companion Android client:** [Artemis 2026](https://github.com/leonidas10009/Artemis-2026), based on [Artemis / Moonlight Noir](https://github.com/ClassicOldSong/moonlight-android).
+**Companion Android clients:** [Artemis 2026](https://github.com/leonidas10009/Artemis-2026) for phones, tablets and Android TV, and [Artemis TV](https://github.com/leonidas10009/artemis_android_tv) for Android TV, both based on [Artemis / Moonlight Noir](https://github.com/ClassicOldSong/moonlight-android).
 
 **Documentation:** [English](https://leonidas10009.github.io/apollo-2026-docs/) · [Español](https://leonidas10009.github.io/apollo-2026-docs/es/)
 
@@ -19,6 +19,7 @@ If Apollo 2026 is useful to you, you can [buy me a coffee](https://buymeacoffee.
 
 - [Apollo 2026 releases](https://github.com/leonidas10009/Apollo_2026/releases)
 - [Artemis 2026 Android client](https://github.com/leonidas10009/Artemis-2026/releases)
+- [Artemis TV Android TV client](https://github.com/leonidas10009/artemis_android_tv/releases)
 - [Configuration reference](docs/configuration.md)
 - [Update guide](docs/updates.md)
 
@@ -36,7 +37,7 @@ If Apollo 2026 is useful to you, you can [buy me a coffee](https://buymeacoffee.
 
 ### What is Apollo 2026?
 
-Apollo 2026 is a self-hosted game streaming host for Windows and Linux. It streams a desktop or game to Moonlight-compatible clients, including the Artemis 2026 Android client, over the local network or the internet.
+Apollo 2026 is a self-hosted game streaming host for Windows and Linux. It streams a desktop or game to Moonlight-compatible clients, including the Artemis 2026 Android client and the Artemis TV Android TV client, over the local network or the internet.
 
 ### Does Apollo work with Moonlight and Artemis?
 
@@ -44,7 +45,7 @@ Yes. Apollo works with Moonlight clients and with Artemis 2026. Artemis adds Apo
 
 ### Does Apollo support Android TV?
 
-Yes. Use the Artemis 2026 `arm64-v8a` or `armeabi-v7a` APK on Android TV/Google TV. The client includes a leanback launcher entry and does not require a touchscreen.
+Yes. Use the Artemis 2026 `arm64-v8a` or `armeabi-v7a` APK on Android TV/Google TV. The client includes a leanback launcher entry and does not require a touchscreen. For a TV-first build with a D-pad interface and the Amlogic HEVC black-screen fix, use [Artemis TV](https://github.com/leonidas10009/artemis_android_tv).
 
 ### Which GPUs are supported?
 
@@ -305,8 +306,9 @@ The fork keeps the upstream architecture, Git history and GPL-3.0 license, and f
   and FreeBSD are built from source.
 - **Windows virtual display** — the SudoVDA driver is bundled with the installer; HDR
   requires Windows 11 23H2 or newer.
-- **Companion Android client** — [Artemis 2026](https://github.com/leonidas10009/Artemis-2026)
-  for phones, tablets and Android TV.
+- **Companion Android clients** — [Artemis 2026](https://github.com/leonidas10009/Artemis-2026)
+  for phones, tablets and Android TV, and [Artemis TV](https://github.com/leonidas10009/artemis_android_tv)
+  for Android TV.
 
 Apollo 2026 is not affiliated with ClassicOldSong, LizardByte or Moonlight Stream.
 Upstream commands, paths and environment variables keep their original `sunshine`
