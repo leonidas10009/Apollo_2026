@@ -47,8 +47,12 @@ else()
     set(NPM_BUILD_HOMEBREW "")
 endif()
 
-#WebUI build
-find_program(NPM npm REQUIRED)
+# WebUI build. GitHub's setup-node exposes npm.cmd, while the MSYS2 shell does
+# not always resolve the extensionless shim. Search for both names and allow
+# the native Node.js installation as a hint.
+find_program(NPM NAMES npm npm.cmd
+        HINTS "$ENV{ProgramFiles}/nodejs" "C:/Program Files (x86)/nodejs"
+        REQUIRED)
 
 if(WIN32)
     get_filename_component(NPM_DIRECTORY "${NPM}" DIRECTORY)
