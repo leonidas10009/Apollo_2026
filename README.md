@@ -3,10 +3,15 @@
 [![Release](https://img.shields.io/github/v/release/leonidas10009/Apollo_2026?label=release)](https://github.com/leonidas10009/Apollo_2026/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](https://github.com/leonidas10009/Apollo_2026/releases)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leonidas10009)
 
 **Apollo 2026** is a self-hosted, low-latency game streaming host for **Moonlight**, **Artemis 2026**, and **Sunshine** clients. It supports AMD, Intel, and NVIDIA hardware encoding, software encoding, native client resolution, HDR virtual displays, and a modern Web UI for pairing and configuration from any browser.
 
 **Companion Android client:** [Artemis 2026](https://github.com/leonidas10009/Artemis-2026), based on [Artemis / Moonlight Noir](https://github.com/ClassicOldSong/moonlight-android).
+
+## Support
+
+If Apollo 2026 is useful to you, you can [buy me a coffee](https://buymeacoffee.com/leonidas10009). Your support helps cover development and release costs.
 
 ## Downloads
 

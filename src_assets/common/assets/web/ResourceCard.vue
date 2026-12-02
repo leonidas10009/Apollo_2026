@@ -19,6 +19,19 @@
             </div>
         </div>
     </div>
+    <!-- Support -->
+    <div class="card mt-4">
+        <div class="card-body">
+            <h2>{{ $t('resource_card.support_title') }}</h2>
+            <p>{{ $t('resource_card.support_desc') }}</p>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+                <a class="btn btn-warning" href="https://buymeacoffee.com/leonidas10009" target="_blank" rel="noopener">
+                  <Coffee :size="18" class="icon"></Coffee>
+                  {{ $t('resource_card.support_button') }}
+                </a>
+            </div>
+        </div>
+    </div>
     <!-- Legal -->
     <div class="card mt-4">
         <div class="card-body">
@@ -44,6 +57,7 @@
 import {
   AlertCircle,
   BookOpen,
+  Coffee,
   FileText,
 } from '@lucide/vue'
 import SimpleIcon from './SimpleIcon.vue'
@@ -53,6 +67,7 @@ export default {
     SimpleIcon,
     AlertCircle,
     BookOpen,
+    Coffee,
     FileText,
   },
 }

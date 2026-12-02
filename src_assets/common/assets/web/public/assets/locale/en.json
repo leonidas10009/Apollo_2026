@@ -778,7 +778,10 @@
     "third_party_notice": "Third Party Notice",
     "github_wiki": "GitHub WiKi",
     "github_stuttering_clinic": "Stuttering Clinic",
-    "resources_desc": "Resources for Apollo!"
+    "resources_desc": "Resources for Apollo!",
+    "support_title": "Support Apollo 2026",
+    "support_desc": "Apollo 2026 is developed and maintained in my free time. If it is useful to you, you can buy me a coffee to help keep the project going.",
+    "support_button": "Buy me a coffee"
   },
   "troubleshooting": {
     "permissions_title": "Permissions",
@@ -1022,7 +1025,8 @@
     "group_account": "Account",
     "open_menu": "Open navigation",
     "close_menu": "Close navigation",
-    "user_menu": "User menu"
+    "user_menu": "User menu",
+    "support": "Support the project"
   },
   "dashboard": {
     "title": "Host dashboard",

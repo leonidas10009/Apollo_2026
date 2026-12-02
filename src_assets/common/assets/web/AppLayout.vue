@@ -47,6 +47,16 @@
           <component :is="item.icon" :size="18" class="icon"></component>
           <span>{{ $t(item.labelKey) }}</span>
         </RouterLink>
+
+        <a
+          class="app-nav-link"
+          href="https://buymeacoffee.com/leonidas10009"
+          target="_blank"
+          rel="noopener"
+        >
+          <Coffee :size="18" class="icon"></Coffee>
+          <span>{{ $t('app_shell.support') }}</span>
+        </a>
       </nav>
 
       <div class="app-sidebar-footer">
@@ -193,7 +203,7 @@
 </template>
 
 <script>
-import { CircleUserRound, Gamepad2, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, RefreshCw, Search, Settings, Shield, Star, Users, X } from '@lucide/vue'
+import { CircleUserRound, Coffee, Gamepad2, KeyRound, LayoutDashboard, LifeBuoy, LogOut, Menu, RefreshCw, Search, Settings, Shield, Star, Users, X } from '@lucide/vue'
 import ThemeToggle from './ThemeToggle.vue'
 import Notification from './Notification.vue'
 
@@ -217,6 +227,7 @@ const SYSTEM_NAV = [
 export default {
   components: {
     CircleUserRound,
+    Coffee,
     Gamepad2,
     KeyRound,
     LayoutDashboard,
