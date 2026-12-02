@@ -63,7 +63,16 @@ describe('application shell', () => {
     const { wrapper } = await mountLayout()
 
     const hrefs = wrapper.findAll('.app-nav-link').map(link => link.attributes('href'))
-    expect(hrefs).toEqual(['/', '/apps', '/clients', '/pin', '/config', '/featured', '/troubleshooting'])
+    expect(hrefs).toEqual([
+      '/',
+      '/apps',
+      '/clients',
+      '/pin',
+      '/config',
+      '/featured',
+      '/troubleshooting',
+      'https://buymeacoffee.com/leonidas10009',
+    ])
     expect(wrapper.get('.app-topbar-title').text()).toBe('navbar.home')
     expect(wrapper.get('.app-host-name').text()).toBe('localhost')
     expect(wrapper.text()).toContain('v2026.927.1200')
