@@ -1,6 +1,6 @@
 # Apollo 2026 — current status
 
-> Last updated: **2026-12-03**.
+> Last updated: **2026-12-04**.
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
 
@@ -21,8 +21,8 @@
 
 | Artifact | Size | SHA-256 |
 |---|---:|---|
-| `Apollo-1.0.4-win64-setup.exe` (NSIS) | pending | pending |
-| `Apollo-1.0.4-win64-portable.zip` | pending | pending |
+| `Apollo-1.0.4-win64-setup.exe` (NSIS) | 45,986,336 bytes | `c2cdfe68e02911e771817e4b11cffe3e116da9b275867c3bb0e9bd131b77cd49` |
+| `Apollo-1.0.4-win64-portable.zip` | 63,146,915 bytes | `b811627d6293561cb9beae0a4626b539d64cba0ecaf063766202bfb0e07fab72` |
 
 Both packages are produced by CPack. The installer and portable ZIP include
 `LICENSE`, `NOTICE`, `CREDITS.md`, the Apollo HID MIT notice, web assets, the
@@ -41,6 +41,7 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 | Web suite | **19 files / 263 tests pass** |
 | Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
+| Local deployment | 1.0.4 portable package deployed with backup; `ApolloService` RUNNING, `apollo.exe` PID serving ports `47984/47989/47990/48010`, Web UI returns 401 for unauthenticated requests |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -58,7 +59,7 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
   adapter. Driver and host hardware validation remain open.
 
 ## Previously verified host state
-### 2026-12-03 — updater verification fix (source only, not deployed)
+### 2026-12-03 — 1.0.4 updater verification fix (released)
 
 - **Root cause:** `updates.cpp` hashed the portable ZIP with
   `util::hex(crypto::hash(...))`, which emits the digest bytes in reverse order.
@@ -75,9 +76,9 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 - **Verification:** CTest **967 tests / 953 pass / 14 skipped / 0 failed**; web
   suite **19 files / 263 tests pass**; helper success and forced-failure rollback
   verified in an isolated sandbox.
-- **Deployment:** the live installation remains 1.0.2-dirty. Because its hash
-  verifier is the broken component, the first corrected build must be installed
-  manually; the assisted path cannot repair itself.
+- **Deployment:** the live installation was upgraded manually from 1.0.2-dirty to
+  1.0.4. Because the old hash verifier is the broken component, the first
+  corrected build could not be installed through the assisted path.
 
 ### 2026-11-30 — structural review pass (deployed)
 
@@ -261,7 +262,7 @@ XInput.
 
 ## How to run a real test
 
-1. Install Apollo with `Apollo-1.0.3-win64-setup.exe` or extract the portable ZIP.
+1. Install Apollo with `Apollo-1.0.4-win64-setup.exe` or extract the portable ZIP.
 2. Open `https://<host>:47990/welcome` and create credentials.
 3. Allow `apollo.exe` in Windows Firewall and use a Private network profile.
 4. Add the host in Artemis (automatic discovery or manual IP).

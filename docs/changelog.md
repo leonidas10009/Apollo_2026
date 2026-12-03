@@ -1,6 +1,6 @@
 # Changelog
 
-## Apollo 2026 1.0.4 — 2026-12-03
+## Apollo 2026 1.0.4 — 2026-12-04
 
 Hotfix release for the assisted Windows updater.
 
