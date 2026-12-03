@@ -1,8 +1,21 @@
 # Changelog
 
-## Apollo 2026 1.1.0 — 2026-12-03
+## Apollo 2026 1.0.3 — 2026-12-03
 
-Feature release based on Sunshine `2026.1116.25010`.
+Release based on Sunshine `2026.1116.25010`.
+
+### Windows gamepad backend
+
+- Added the optional Apollo HID backend (`gamepad_driver = apollohid`) with controller profile and input/feedback routing.
+- The host executable includes the Apollo HID client/core; install the separate Apollo HID UMDF2 driver package version 0.1.0.6 or newer.
+- Xbox profiles enumerate as HID and do not provide XInput. Use ViGEmBus when XInput compatibility is required.
+
+### Validation and limitations
+
+- Windows host and production Web UI builds completed locally; the installer and portable ZIP were generated from the release source.
+- Web CI passed. Native Windows CI failed during CMake configuration, so its build and CTest did not run.
+- Apollo HID hardware validation remains pending. Binaries and installer are unsigned.
+- Source builds with Apollo HID enabled require the private sibling `apollo HID` source checkout and `APOLLO_INPUT_APOLLO_HID_DIR`; the UMDF2 driver package is separate.
 
 ### Client defaults
 
@@ -89,7 +102,7 @@ Maintenance release with controller integration, session cleanup and Web UI upda
 - Added safe PnP driver-version probing; the backend refuses driver 0.1.0.5
   before opening a control handle.
 - At this release, Apollo HID was not yet linked or selectable from the host;
-  host integration followed in 1.1.0.
+  host integration followed in 1.0.3.
 
 ### Gamepad precision and compatibility
 

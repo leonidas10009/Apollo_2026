@@ -78,7 +78,7 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 ## Current status
 
-**Apollo 2026 1.1.0** is the current release, based on Sunshine `2026.1116.25010`.
+**Apollo 2026 1.0.3** is the current release, based on Sunshine `2026.1116.25010`.
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP.
 - Windows host build and production Web UI build complete for this release.

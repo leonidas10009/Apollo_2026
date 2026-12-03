@@ -9,10 +9,10 @@
 | Item | Value |
 |---|---|
 | Product | Apollo 2026 |
-| Version | **1.1.0** |
+| Version | **1.0.3** |
 | Upstream base | Sunshine `2026.1116.25010` (`5716a2ac`) |
-| Git tag | **`v1.1.0`** |
-| GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.1.0 |
+| Git tag | **`v1.0.3`** |
+| GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.3 |
 | Windows executable | `apollo.exe` (internal CMake target `sunshine`) |
 | Publisher metadata | Apollo 2026 — https://github.com/leonidas10009/Apollo_2026 |
 | License | GPL-3.0-only |
@@ -21,8 +21,8 @@
 
 | Artifact | Size | SHA-256 |
 |---|---:|---|
-| `Apollo-1.1.0-win64-setup.exe` (NSIS) | Attached to the `v1.1.0` GitHub release | Listed in `SHA256SUMS.txt` |
-| `Apollo-1.1.0-win64-portable.zip` | Attached to the `v1.1.0` GitHub release | Listed in `SHA256SUMS.txt` |
+| `Apollo-1.0.3-win64-setup.exe` (NSIS) | 45,973,890 bytes | `b1baf45aaa268de21650a2822d590e77c0a5c4faf55b525d1075266912fda078` |
+| `Apollo-1.0.3-win64-portable.zip` | 63,136,669 bytes | `4c6840715bee03e5f4e28de2becabe93797f6c17d2fc343a67924bbc9050f270` |
 
 Both packages are produced by CPack. The installer and portable ZIP include
 `LICENSE`, `NOTICE`, `CREDITS.md`, the Apollo HID MIT notice, web assets, the
@@ -31,15 +31,15 @@ are unsigned. The host binary statically links Apollo HID client/core code from
 the private sibling checkout used to build this release. The UMDF2 driver
 package is not included; install Apollo HID 0.1.0.6 or newer separately.
 
-## Verification for 1.1.0
+## Verification for 1.0.3
 
 | Area | Result |
 |---|---|
-| Windows native build | MSYS2 UCRT64 / GCC 16.2 / Ninja / Release; `apollo.exe` builds with Apollo HID linked |
-| Web UI production build | Vite build completed successfully on 2026-12-03 |
+| Windows native build | Passed locally with MSYS2 UCRT64 / GCC 16.2 / Ninja / Release; Apollo HID linked |
+| Web UI production build | Vite production build passed locally on 2026-12-03 |
 | Locale JSON | English catalog parses; new backend and availability strings are present |
 | `git diff --check` | Clean before release |
-| Host CTest | Not run locally. Native Windows CI failed during CMake configuration on the release commit; compilation and CTest were skipped |
+| Host CTest | Passed locally: `test_sunshine` (1/1 CTest target). Native Windows CI failed during CMake configuration; its build and CTest were skipped |
 | Web UI CI | Passed on the release commit |
 | Apollo HID host hardware | Not verified in this release; physical multi-pad and feedback checks remain open |
 | Source-build reproducibility | Apollo HID client/core source is in a private sibling checkout, not this repository; source builds need `APOLLO_INPUT_APOLLO_HID_DIR` |
@@ -239,7 +239,7 @@ XInput.
 
 ## How to run a real test
 
-1. Install Apollo with `Apollo-1.1.0-win64-setup.exe` or extract the portable ZIP.
+1. Install Apollo with `Apollo-1.0.3-win64-setup.exe` or extract the portable ZIP.
 2. Open `https://<host>:47990/welcome` and create credentials.
 3. Allow `apollo.exe` in Windows Firewall and use a Private network profile.
 4. Add the host in Artemis (automatic discovery or manual IP).
