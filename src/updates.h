@@ -64,6 +64,20 @@ namespace updates {
   [[nodiscard]] bool digest_matches(std::string_view expected, std::string_view actual);
 
   /**
+   * @brief Compute the SHA-256 digest of a file.
+   *
+   * The file is read incrementally so a portable package can be hashed without
+   * loading it into memory. The digest is written as standard lowercase
+   * hexadecimal, the same representation GitHub publishes for release assets.
+   *
+   * @param file UTF-8 path of the file to hash.
+   * @param digest Receives the 64-character lowercase hexadecimal digest.
+   * @param error Human-readable error when the file cannot be read or hashed.
+   * @return True when the digest was computed.
+   */
+  [[nodiscard]] bool sha256_file(const std::string &file, std::string &digest, std::string &error);
+
+  /**
    * @brief Get the cached update status as JSON for the Web UI.
    *
    * @return JSON object containing the current version, latest releases, and

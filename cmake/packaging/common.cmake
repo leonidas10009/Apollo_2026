@@ -37,6 +37,12 @@ install(FILES
         "${PROJECT_SOURCE_DIR}/CREDITS.md"
         DESTINATION "."
         COMPONENT application)
+# Keep the installed version next to the binary. The updater and support tools
+# can then report the deployed package without inspecting the executable.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/version" "${PROJECT_VERSION}\n")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/version"
+        DESTINATION "."
+        COMPONENT application)
 # copy assets to build directory, for running without install
 file(GLOB_RECURSE ALL_ASSETS
         RELATIVE "${SUNSHINE_SOURCE_ASSETS_DIR}/common/assets/" "${SUNSHINE_SOURCE_ASSETS_DIR}/common/assets/*")

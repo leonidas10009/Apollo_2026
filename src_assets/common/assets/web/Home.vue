@@ -197,11 +197,8 @@
         </div>
       </div>
 
-      <div v-if="updateMessage" class="alert my-3" :class="applyingUpdate ? 'alert-info' : 'alert-warning'">
-        {{ updateMessage }}
-      </div>
-      <div v-if="updateStatus?.error" class="alert alert-warning my-3">
-        {{ updateStatus.error }}
+      <div v-if="updateMessage || updateStatus?.error" class="alert my-3" :class="applyingUpdate ? 'alert-info' : 'alert-warning'">
+        {{ updateMessage || updateStatus.error }}
       </div>
 
       <div v-if="loading" class="my-3">
@@ -766,6 +763,7 @@
           if (!response.ok) {
             throw new Error(result.error || this.$t('index.update_failed_generic'));
           }
+          this.updateStatus.error = '';
           this.pollUpdateResult();
         } catch (e) {
           this.applyingUpdate = false;

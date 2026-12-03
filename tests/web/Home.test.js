@@ -210,4 +210,41 @@ describe('development broker home notice', () => {
     expect(wrapper.text()).toContain('index.update_now')
     wrapper.unmount()
   })
+
+  it('shows a failed update message only once', async () => {
+    const message = 'The downloaded update failed SHA-256 verification'
+    const release = {
+      version: '2026.928.1200',
+      tag_name: 'v2026.928.1200',
+      name: 'Apollo 2026.928.1200',
+      body: 'Release notes',
+      html_url: 'https://example.test/release',
+    }
+    const wrapper = await mountHome('windows', {
+      updateStatus: {
+        status: true,
+        current_version: '2026.927.1200',
+        current_dirty: false,
+        platform: 'windows',
+        notify_pre_releases: false,
+        checking: false,
+        applying: false,
+        apply_supported: true,
+        can_apply: true,
+        update_available: true,
+        update: release,
+        stable: release,
+        prerelease: null,
+        error: message,
+        last_result: { state: 'failed', message },
+      },
+    })
+
+    const alerts = wrapper.findAll('.alert').filter(node => {
+      const text = node.text()
+      return text.includes(message) || text.includes('index.update_failed')
+    })
+    expect(alerts).toHaveLength(1)
+    wrapper.unmount()
+  })
 })

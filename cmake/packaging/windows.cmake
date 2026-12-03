@@ -76,8 +76,12 @@ file(COPY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/"
         DESTINATION "${CMAKE_BINARY_DIR}/assets"
         PATTERN "shaders" EXCLUDE)
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/scripts")
-file(COPY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/update-apollo.ps1"
-        DESTINATION "${CMAKE_BINARY_DIR}/scripts")
+# configure_file tracks the helper as a build dependency. file(COPY) only runs
+# at configure time, which leaves a stale helper in the build directory after
+# the script is edited.
+configure_file("${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/update-apollo.ps1"
+        "${CMAKE_BINARY_DIR}/scripts/update-apollo.ps1"
+        COPYONLY)
 # use junction for shaders directory
 cmake_path(CONVERT "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/shaders"
         TO_NATIVE_PATH_LIST shaders_in_build_src_native)

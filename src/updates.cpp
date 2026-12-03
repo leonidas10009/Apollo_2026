@@ -14,7 +14,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -49,6 +48,7 @@ namespace updates {
     constexpr auto RELEASES_URL = "https://api.github.com/repos/leonidas10009/Apollo_2026/releases?per_page=10"sv;  ///< Recent releases API endpoint.
     constexpr auto USER_AGENT = "Apollo-2026-Updater/1.0"sv;  ///< User agent for GitHub requests.
     constexpr auto CHECK_INTERVAL = 24h;  ///< Delay between automatic update checks.
+    constexpr auto APPLY_HANDOFF_TIMEOUT = 15min;  ///< How long a launched installer may block another update attempt.
 
     constexpr auto PORTABLE_ASSET_SUFFIX = "portable.zip"sv;  ///< Portable package suffix published in release assets.
 
@@ -65,6 +65,7 @@ namespace updates {
       bool applying {};
       std::string apply_message;
       std::string notified_version;
+      std::chrono::steady_clock::time_point handoff_deadline;
     };
 
     std::mutex state_mutex;
@@ -77,6 +78,42 @@ namespace updates {
     std::mutex apply_mutex;
     std::jthread apply_worker;
     std::atomic<bool> apply_finished {true};
+
+    /**
+     * @brief Whether an update currently owns the apply slot.
+     *
+     * The worker owns the slot while it downloads and verifies the package.
+     * After the detached helper is launched, the slot remains owned until the
+     * helper restarts Apollo. If the helper never reaches the restart (for
+     * example it cannot start at all), the deadline lets the user retry
+     * instead of blocking updates for the rest of the process lifetime.
+     *
+     * The caller must hold @ref state_mutex.
+     *
+     * @return True while a download or installer handoff is active.
+     */
+    bool applying_active_locked() {
+      if (!state.applying) {
+        return false;
+      }
+      if (state.handoff_deadline == std::chrono::steady_clock::time_point {}) {
+        return true;
+      }
+      return std::chrono::steady_clock::now() < state.handoff_deadline;
+    }
+
+    /**
+     * @brief Remove a file without letting an error escape the update worker.
+     *
+     * @param path File to remove.
+     */
+    void remove_update_file(const std::filesystem::path &path) {
+      std::error_code error;
+      std::filesystem::remove(path, error);
+      if (error) {
+        BOOST_LOG(warning) << "Unable to remove "sv << path.string() << ": "sv << error.message();
+      }
+    }
 
     /**
      * @brief Parsed numeric and suffix components of an Apollo version.
@@ -334,6 +371,7 @@ namespace updates {
         output["state"] = result;
         output["message"] = message;
         output["version"] = version;
+        output["installed_version"] = std::string {PROJECT_VERSION};
         output["updated_at"] = now_iso8601();
 
         // write_file_atomic creates the parent directory and never leaves a
@@ -355,16 +393,20 @@ namespace updates {
 
     /**
      * @brief Mark the current background update as failed.
+     *
+     * @param version Release version that was being installed.
+     * @param message Human-readable failure reason.
      */
-    void fail_update(std::string message) {
+    void fail_update(std::string_view version, std::string message) {
       {
         const std::scoped_lock lock {state_mutex};
         state.applying = false;
+        state.handoff_deadline = {};
         state.apply_message.clear();
         state.error = message;
       }
 
-      write_last_result("failed"sv, message, {});
+      write_last_result("failed"sv, message, version);
       BOOST_LOG(error) << "Update failed: "sv << message;
     }
 
@@ -462,9 +504,32 @@ namespace updates {
     }
 
     /**
-     * @brief Download a release asset to disk.
+     * @brief libcurl progress callback that aborts on process shutdown.
+     *
+     * @return Non-zero to abort the transfer.
      */
-    bool download_to_file(const std::string &url, const std::string &file, std::string &error) {
+    int download_progress_cb(void *clientp, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+      const auto *stop_token = static_cast<const std::stop_token *>(clientp);
+      return stop_token && stop_token->stop_requested() ? 1 : 0;
+    }
+
+    /**
+     * @brief Download a release asset to disk.
+     *
+     * @param url HTTPS asset URL.
+     * @param file Destination file.
+     * @param expected_size Expected size in bytes, or zero when unknown.
+     * @param stop_token Token used to cancel a download during shutdown.
+     * @param error Human-readable error on failure.
+     * @return True when the file was downloaded completely.
+     */
+    bool download_to_file(
+      const std::string &url,
+      const std::string &file,
+      const std::int64_t expected_size,
+      std::stop_token stop_token,
+      std::string &error
+    ) {
       try {
         const auto parent = std::filesystem::path {file}.parent_path();
         if (!parent.empty() && !file_handler::make_directory(path_to_utf8(parent))) {
@@ -489,6 +554,7 @@ namespace updates {
       CURL *curl = curl_easy_init();
       if (!curl) {
         std::fclose(output);
+        remove_update_file(std::filesystem::path {file});
         error = "Unable to initialize the download client";
         return false;
       }
@@ -503,6 +569,12 @@ namespace updates {
       curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 30L);
       curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1024L);
       curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 120L);
+      if (expected_size > 0) {
+        curl_easy_setopt(curl, CURLOPT_MAXFILESIZE_LARGE, static_cast<curl_off_t>(expected_size));
+      }
+      curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+      curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, download_progress_cb);
+      curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &stop_token);
       curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file_cb);
       curl_easy_setopt(curl, CURLOPT_WRITEDATA, output);
 #ifdef _WIN32
@@ -513,42 +585,29 @@ namespace updates {
       long status = 0;
       curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
       curl_easy_cleanup(curl);
-      std::fclose(output);
+      const auto close_result = std::fclose(output);
 
+      if (result == CURLE_ABORTED_BY_CALLBACK && stop_token.stop_requested()) {
+        remove_update_file(std::filesystem::path {file});
+        error = "Update download cancelled";
+        return false;
+      }
       if (result != CURLE_OK) {
-        std::filesystem::remove(file);
+        remove_update_file(std::filesystem::path {file});
         error = std::format("Update download failed: {}", curl_easy_strerror(result));
         return false;
       }
       if (status < 200 || status >= 300) {
-        std::filesystem::remove(file);
+        remove_update_file(std::filesystem::path {file});
         error = std::format("Update download returned HTTP {}", status);
         return false;
       }
-
-      return true;
-    }
-
-    /**
-     * @brief Compute the SHA-256 digest of a file.
-     */
-    bool sha256_file(const std::string &file, std::string &digest, std::string &error) {
-      std::ifstream input(file, std::ios::binary);
-      if (!input) {
-        error = std::format("Unable to read update file: {}", file);
+      if (close_result != 0) {
+        remove_update_file(std::filesystem::path {file});
+        error = "Unable to finish writing the downloaded update";
         return false;
       }
 
-      const std::string content {
-        std::istreambuf_iterator<char> {input},
-        std::istreambuf_iterator<char> {}
-      };
-      if (input.bad()) {
-        error = std::format("Unable to read update file: {}", file);
-        return false;
-      }
-
-      digest = util::hex(crypto::hash(content)).to_string();
       return true;
     }
 
@@ -787,18 +846,22 @@ namespace updates {
 
     /**
      * @brief Download, verify, and launch an update in a background thread.
+     *
+     * @param release Release selected by the caller.
+     * @param stop_token Token used to cancel the download during shutdown.
      */
-    void perform_apply(release_t release) {
+    void perform_apply(release_t release, const std::stop_token stop_token) {
+      const auto version = release.version;
       try {
         const auto root = install_dir();
         if (root.empty()) {
-          fail_update("Unable to determine the Apollo installation directory");
+          fail_update(version, "Unable to determine the Apollo installation directory");
           return;
         }
 
         const auto updates_dir = root / "updates";
         if (!file_handler::make_directory(path_to_utf8(updates_dir))) {
-          fail_update("Unable to create the update directory");
+          fail_update(version, "Unable to create the update directory");
           return;
         }
 
@@ -808,7 +871,19 @@ namespace updates {
         }
 
         const auto zip_path = updates_dir / file_name;
-        std::string error;
+        std::string apply_error;
+
+        // The update needs room for the ZIP, the extracted package and the
+        // backup. The portable ZIP compresses to roughly a third of its
+        // contents, so reserve eight times its compressed size. Refuse before
+        // touching Apollo when the volume cannot hold it.
+        std::error_code space_error;
+        const auto space = std::filesystem::space(updates_dir, space_error);
+        if (!space_error && release.size > 0 &&
+            space.available < static_cast<std::uintmax_t>(release.size) * 8) {
+          fail_update(version, "Not enough free disk space for the update");
+          return;
+        }
 
         {
           const std::scoped_lock lock {state_mutex};
@@ -817,41 +892,88 @@ namespace updates {
           }
           state.apply_message = "Downloading update...";
         }
+        write_last_result("applying"sv, "Downloading update..."sv, version);
 
-        if (!download_to_file(release.download_url, path_to_utf8(zip_path), error)) {
-          fail_update(error);
+        if (!download_to_file(release.download_url, path_to_utf8(zip_path), release.size, stop_token, apply_error)) {
+          if (stop_token.stop_requested()) {
+            const std::scoped_lock lock {state_mutex};
+            state.applying = false;
+            state.handoff_deadline = {};
+            state.apply_message.clear();
+          } else {
+            fail_update(version, apply_error);
+          }
+          return;
+        }
+
+        if (stop_token.stop_requested()) {
+          remove_update_file(zip_path);
+          const std::scoped_lock lock {state_mutex};
+          state.applying = false;
+          state.handoff_deadline = {};
+          state.apply_message.clear();
+          return;
+        }
+
+        std::error_code size_error;
+        const auto actual_size = std::filesystem::file_size(zip_path, size_error);
+        if (size_error) {
+          remove_update_file(zip_path);
+          fail_update(version, "Unable to read the downloaded update size");
+          return;
+        }
+        if (release.size > 0 && actual_size != static_cast<std::uintmax_t>(release.size)) {
+          const auto expected_size = static_cast<std::uintmax_t>(release.size);
+          remove_update_file(zip_path);
+          fail_update(
+            version,
+            std::format(
+              "The downloaded update has an unexpected size (expected {} bytes, got {})",
+              expected_size,
+              actual_size
+            )
+          );
           return;
         }
 
         std::string actual_digest;
-        if (!sha256_file(path_to_utf8(zip_path), actual_digest, error)) {
-          fail_update(error);
+        if (!sha256_file(path_to_utf8(zip_path), actual_digest, apply_error)) {
+          remove_update_file(zip_path);
+          fail_update(version, apply_error);
           return;
         }
 
         if (!digest_matches(release.digest, actual_digest)) {
-          std::error_code remove_error;
-          std::filesystem::remove(zip_path, remove_error);
-          fail_update("The downloaded update failed SHA-256 verification");
+          remove_update_file(zip_path);
+          BOOST_LOG(error) << "Update digest mismatch for "sv << release.download_name
+                           << ": expected "sv << release.digest
+                           << ", computed "sv << actual_digest;
+          fail_update(version, "The downloaded update failed SHA-256 verification");
           return;
         }
 
-        if (!spawn_update_script(release, zip_path, error)) {
-          fail_update(error);
+        BOOST_LOG(info) << "Update package verified: "sv << release.download_name
+                        << " ("sv << actual_size << " bytes, SHA-256 "sv << actual_digest << ')';
+
+        write_last_result("applying"sv, "Starting the update helper..."sv, version);
+        if (!spawn_update_script(release, zip_path, apply_error)) {
+          fail_update(version, apply_error);
           return;
         }
-
-        write_last_result("applying"sv, "Installing update..."sv, release.version);
+        write_last_result("applying"sv, "Installing update..."sv, version);
 
         {
           const std::scoped_lock lock {state_mutex};
-          state.applying = false;
-          state.apply_message = "Update started";
+          // Keep the apply slot owned during the restart window. The helper
+          // restarts Apollo, which resets this state; the deadline covers a
+          // helper that exits before it can stop this process.
+          state.handoff_deadline = std::chrono::steady_clock::now() + APPLY_HANDOFF_TIMEOUT;
+          state.apply_message = "Installing update...";
         }
       } catch (const std::exception &e) {
-        fail_update(std::string {"Update failed: "} + e.what());
+        fail_update(version, std::string {"Update failed: "} + e.what());
       } catch (...) {
-        fail_update("Update failed with an unknown error");
+        fail_update(version, "Update failed with an unknown error");
       }
     }
   }  // namespace
@@ -940,6 +1062,53 @@ namespace updates {
            normalized_expected == normalized_actual;
   }
 
+  bool sha256_file(const std::string &file, std::string &digest, std::string &error) {
+    std::ifstream input(file, std::ios::binary);
+    if (!input) {
+      error = std::format("Unable to read update file: {}", file);
+      return false;
+    }
+
+    crypto::md_ctx_t context {EVP_MD_CTX_create()};
+    if (!context || EVP_DigestInit_ex(context.get(), EVP_sha256(), nullptr) != 1) {
+      error = "Unable to initialize SHA-256 verification";
+      return false;
+    }
+
+    std::array<char, 64 * 1024> buffer {};
+    while (input) {
+      input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+      const auto count = input.gcount();
+      if (count > 0 &&
+          EVP_DigestUpdate(context.get(), buffer.data(), static_cast<std::size_t>(count)) != 1) {
+        error = "Unable to compute the update digest";
+        return false;
+      }
+    }
+    if (!input.eof()) {
+      error = std::format("Unable to read update file: {}", file);
+      return false;
+    }
+
+    crypto::sha256_t hash {};
+    if (EVP_DigestFinal_ex(context.get(), hash.data(), nullptr) != 1) {
+      error = "Unable to finish SHA-256 verification";
+      return false;
+    }
+
+    // Emit the digest in storage order. util::hex() defaults to reverse byte
+    // order for integer-shaped values, which silently breaks comparisons with
+    // the standard hexadecimal digest published by GitHub.
+    constexpr char HEX_DIGITS[] = "0123456789abcdef";
+    digest.clear();
+    digest.reserve(hash.size() * 2);
+    for (const auto byte : hash) {
+      digest.push_back(HEX_DIGITS[byte >> 4]);
+      digest.push_back(HEX_DIGITS[byte & 0x0F]);
+    }
+    return true;
+  }
+
   nlohmann::json status() {
     nlohmann::json output;
     output["status"] = true;
@@ -948,13 +1117,37 @@ namespace updates {
     output["platform"] = std::string {SUNSHINE_PLATFORM};
     output["notify_pre_releases"] = config::sunshine.notify_pre_releases;
     output["apply_supported"] = apply_supported();
-    output["last_result"] = read_last_result();
 
+    auto last_result = read_last_result();
     {
       const std::scoped_lock lock {state_mutex};
+      const auto applying = applying_active_locked();
+
+      // The helper writes "applying" before it stops Apollo. If Apollo is
+      // running again without an active apply, the helper died before it could
+      // report success or failure. Do not leave the dashboard claiming that an
+      // installation is still in progress forever.
+      if (!applying && last_result.is_object() && last_result.value("state", std::string {}) == "applying") {
+        last_result["state"] = "failed";
+        last_result["message"] = "The previous update did not finish; Apollo is still running the installed version";
+        last_result["version"] = std::string {PROJECT_VERSION};
+        last_result["installed_version"] = std::string {PROJECT_VERSION};
+      }
+      // Do not show a failure that belongs to a version this installation no
+      // longer runs. This matters after a manual bootstrap install: the old
+      // binary's failure is no longer actionable on the fixed build.
+      if (last_result.is_object() && last_result.value("state", std::string {}) == "failed") {
+        const auto installed_version = last_result.value("installed_version", std::string {});
+        if (last_result.value("version", std::string {}).empty() ||
+            (!installed_version.empty() && installed_version != PROJECT_VERSION)) {
+          last_result = nullptr;
+        }
+      }
+      output["last_result"] = std::move(last_result);
+
       output["checking"] = state.checking;
-      output["applying"] = state.applying;
-      output["apply_message"] = state.apply_message;
+      output["applying"] = applying;
+      output["apply_message"] = applying ? state.apply_message : std::string {};
       output["error"] = state.error;
       output["checked_at"] = state.checked_at.time_since_epoch().count() == 0 ? std::string {} : iso8601(state.checked_at);
       output["stable"] = state.stable ? release_json(*state.stable) : nlohmann::json {nullptr};
@@ -968,7 +1161,7 @@ namespace updates {
         state.update->download_url.starts_with("https://github.com/") &&
         !state.update->digest.empty() &&
         (!state.update->prerelease || config::sunshine.notify_pre_releases) &&
-        !state.applying &&
+        !applying &&
         !state.checking;
     }
 
@@ -1100,10 +1293,14 @@ namespace updates {
     std::optional<release_t> release;
     {
       const std::scoped_lock lock {state_mutex};
-      if (state.applying) {
+      if (applying_active_locked()) {
         error = "An update is already in progress";
         return false;
       }
+      // A helper that never restarted Apollo must not block future attempts.
+      state.applying = false;
+      state.handoff_deadline = {};
+      state.apply_message.clear();
       if (!state.update) {
         error = "No cached update is available; check for updates first";
         return false;
@@ -1143,17 +1340,23 @@ namespace updates {
     {
       const std::scoped_lock lock {state_mutex};
       state.applying = true;
+      state.handoff_deadline = {};
       state.apply_message = "Downloading update...";
+      state.error.clear();
     }
+    // Publish the new attempt before the worker starts so a poll cannot read
+    // the failure of the previous attempt and stop watching this one.
+    write_last_result("applying"sv, "Preparing update..."sv, release->version);
 
     release_t selected_release = std::move(*release);
     apply_finished.store(false, std::memory_order_release);
     try {
-      apply_worker = std::jthread([release = std::move(selected_release)]() mutable {
+      apply_worker = std::jthread([release = std::move(selected_release)](const std::stop_token stop_token) mutable {
+        const auto selected_version = release.version;
         try {
-          perform_apply(std::move(release));
+          perform_apply(std::move(release), stop_token);
         } catch (...) {
-          fail_update("Update failed with an unknown error");
+          fail_update(selected_version, "Update failed with an unknown error");
         }
         apply_finished.store(true, std::memory_order_release);
       });
@@ -1162,6 +1365,7 @@ namespace updates {
       {
         const std::scoped_lock lock {state_mutex};
         state.applying = false;
+        state.handoff_deadline = {};
         state.apply_message.clear();
       }
       error = std::string {"Unable to start the update worker: "} + e.what();
@@ -1174,6 +1378,9 @@ namespace updates {
   void shutdown() {
     std::scoped_lock apply_lock {apply_mutex};
     if (apply_worker.joinable()) {
+      // A download can take minutes. Ask curl to abort instead of blocking
+      // process teardown until the transfer finishes.
+      apply_worker.request_stop();
       apply_worker.join();
     }
   }

@@ -26,14 +26,18 @@ the GitHub release page so you can install the package manually.
 The **Update now** button is shown when the running build can update itself:
 
 1. Apollo downloads the `win64-portable.zip` asset for the selected release.
-2. The download is rejected unless its SHA-256 value matches the asset digest
-   reported by the GitHub API.
-3. A detached PowerShell helper stops Apollo, creates a backup under
-   `updates\backup-<version>-<timestamp>`, extracts the portable package, and
-   replaces the application files. The `config` directory and existing backups are
-   never replaced.
+2. The download is rejected unless its size matches the asset metadata and its
+   SHA-256 value matches the digest reported by the GitHub API. The digest is
+   computed incrementally and compared in standard lowercase hexadecimal order.
+3. The portable package is extracted and validated before Apollo is stopped. A
+   detached PowerShell helper then creates a backup under
+   `updates\backup-<version>-<timestamp>`, stops Apollo, and mirrors every package
+   entry except `config` and `updates`. This includes files added by future
+   releases instead of relying on a hardcoded runtime file list. The helper also
+   writes the installed `version` file.
 4. The helper restarts the Apollo service. If any step fails, it restores the backup
-   and restarts the previous version.
+   and restarts the previous version, removing files introduced by the failed
+   attempt.
 
 The helper is shipped as `scripts\update-apollo.ps1` and runs with the privileges of
 the Apollo service. It is launched outside the service job object, so stopping
@@ -52,9 +56,10 @@ dirty local build; rebuild or reinstall explicitly if that is required.
 ### After the restart
 
 The update status is written to `updates\last-update.json`. The Web UI shows a
-success or failure message after Apollo comes back online. The downloaded package
-and the last backup are kept under the `updates` directory for troubleshooting and
-manual rollback.
+success or failure message after Apollo comes back online. The helper removes the
+downloaded package after the attempt and keeps recent backups and transcripts under
+the `updates` directory for troubleshooting and manual rollback. Backups and update
+logs older than 30 days are pruned automatically.
 
 ## Security notes
 

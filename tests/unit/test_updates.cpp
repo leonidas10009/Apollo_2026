@@ -9,6 +9,8 @@
 // standard includes
 #include <array>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 
@@ -86,6 +88,52 @@ TEST(UpdatesDigestTest, AcceptsPrefixedAndCaseInsensitiveDigests) {
   EXPECT_TRUE(updates::digest_matches("SHA256:" + std::string {digest}, "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF"sv));
   EXPECT_FALSE(updates::digest_matches("sha256:" + std::string {digest}, "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"sv));
   EXPECT_FALSE(updates::digest_matches("", digest));
+}
+
+TEST(UpdatesDigestTest, HashesAFileInStandardSha256Order) {
+  const auto path = std::filesystem::temp_directory_path() / "apollo-update-sha256-abc.txt";
+  {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    ASSERT_TRUE(file.good());
+    file << "abc";
+  }
+
+  std::string digest;
+  std::string error;
+  ASSERT_TRUE(updates::sha256_file(path.string(), digest, error)) << error;
+  EXPECT_EQ(digest, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+
+  std::error_code remove_error;
+  std::filesystem::remove(path, remove_error);
+}
+
+TEST(UpdatesDigestTest, HashesFilesLargerThanOneReadBuffer) {
+  const auto path = std::filesystem::temp_directory_path() / "apollo-update-sha256-large.bin";
+  {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    ASSERT_TRUE(file.good());
+    const std::string content(256 * 1024, 'A');
+    file.write(content.data(), static_cast<std::streamsize>(content.size()));
+  }
+
+  std::string digest;
+  std::string error;
+  ASSERT_TRUE(updates::sha256_file(path.string(), digest, error)) << error;
+  EXPECT_EQ(digest, "97a2fc5541dcc9c06b99b2a84c34961fa0c3af20dba3968df2f96a56c6bc00c9");
+
+  std::error_code remove_error;
+  std::filesystem::remove(path, remove_error);
+}
+
+TEST(UpdatesDigestTest, ReportsMissingFilesWithoutThrowing) {
+  const auto path = std::filesystem::temp_directory_path() / "apollo-update-sha256-missing.bin";
+  std::error_code remove_error;
+  std::filesystem::remove(path, remove_error);
+
+  std::string digest;
+  std::string error;
+  EXPECT_FALSE(updates::sha256_file(path.string(), digest, error));
+  EXPECT_FALSE(error.empty());
 }
 
 TEST(UpdatesStatusTest, ReportsCurrentVersionAndPlatform) {
