@@ -37,12 +37,10 @@ The library does **not** contain Apollo headers, configuration or protocol code.
 - Build: CMake 3.20+, C++20, installable/exportable package.
 - Includes a Windows diagnostic tester; the standalone repository also ships a
   browser-based visual tester.
-- Host build integration: the library is **vendored but not linked into Apollo's
-  main build yet**. The streaming host keeps using
-  `src/platform/windows/input.cpp` and `libvirtualhid`; the 0.2.0 precision
-  changes are applied directly in that path. The library remains available for
-  `add_subdirectory(libs/apollo-input)` or `find_package(apollo-input)`. The
-  Apollo HID backend compiles and is ready for the host selector.
+- Host build integration: the library is linked into Apollo's Windows build.
+  `gamepad_driver = apollohid` selects Apollo HID explicitly; the 0.2.0
+  precision path remains in the existing Sunshine input adapter. The library
+  also remains available for standalone `add_subdirectory` or `find_package` use.
 
 ## Architecture
 
@@ -174,11 +172,18 @@ Select it explicitly:
 auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_hid);
 ```
 
-`automatic` still prefers ViGEmBus on Windows while it is built. Apollo HID
+The Apollo host exposes this backend as `gamepad_driver = apollohid`; it is
+explicitly selected and is not included in the existing `all` policy. Apollo HID
 requires the driver package and the sibling `apollo HID` checkout; CMake
 auto-detects it or accepts `APOLLO_INPUT_APOLLO_HID_DIR`. The backend compiles
 the small Apollo HID client/core sources into `libapollo-input`, so the
 installed archive is self-contained.
+
+The host maps Moonlight buttons, axes, triggers, touchpad and motion events to
+ApolloInput devices and routes rumble/LED feedback back to the client. Battery
+updates and adaptive-trigger output are not forwarded by the current ApolloInput
+feedback interface. Xbox profiles are HID devices and do not enumerate through
+XInput.
 
 ## Windows: ViGEmBus
 
@@ -324,8 +329,8 @@ The recommended path is:
 |---|---|---|
 | 0 | Core + ViGEmBus (Xbox 360/DS4) + uinput + null + precision + testers | **Done (0.2.0)** |
 | 1 | Apollo HID (UMDF2 + VHF): generic + DS4, multi-controller, per-device handle | **Done (0.3.0)** |
-| 2 | Apollo host integration with `gamepad_driver = apollohid` and fallback | Next |
-| 3 | Apollo HID advanced profiles (DualSense, Xbox, Elite, Edge, Switch, Steam) | Planned |
+| 2 | Apollo host integration with `gamepad_driver = apollohid` | Done; hardware regression remains |
+| 3 | Apollo HID advanced profiles (DualSense, Xbox, Elite, Edge, Switch, Steam) | Implemented; hardware coverage remains |
 | 4 | Apollo HID EV signing and Microsoft attestation | Pending external certificate |
 | 5 | SDL3 test/preview backend | Planned |
 | 6 | Linux UHID (DualSense/Switch Pro/IMU) | Planned |
@@ -427,11 +432,10 @@ The host options are documented in [configuration.md](configuration.md):
 - `gamepad_stick_deadzone` (0–30 %, default 3),
 - `gamepad_trigger_deadzone` (0–30 %, default 2).
 
-The library is **not linked into the host build yet**. Apollo still creates its
-virtual pads through `src/platform/windows/input.cpp` and `libvirtualhid`; the
-0.2.0 precision behavior is integrated there by the host patch. Linking
-`apollo::input` and adding `gamepad_driver = apollohid` remains the next host
-integration step.
+Apollo links `apollo::input` on Windows and exposes the explicit
+`gamepad_driver = apollohid` option. The adapter routes controller input,
+touchpad, motion and supported feedback through the library; hardware validation
+of this host integration remains outstanding.
 
 ## Demo
 

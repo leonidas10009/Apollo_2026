@@ -18,11 +18,13 @@
 #include <Windows.h>
 
 // standard includes
+#include <algorithm>
 #include <memory>
 #include <thread>
 #include <vector>
 
 // lib includes
+#include <apollo/input/backend.hpp>
 #include <libvirtualhid/license.hpp>
 #include <ViGEm/Client.h>
 
@@ -534,7 +536,180 @@ namespace platf {
   struct input_raw_t {
     virtualhid::input_context_t virtualhid;  ///< libvirtualhid input context.
     std::unique_ptr<vigem_t> vigem;  ///< ViGEm fallback context.
+    std::unique_ptr<apollo::input::Backend> apollohid;  ///< Apollo HID backend.
+    /**
+     * @brief Per-device state needed by Apollo HID's controller callbacks.
+     */
+    struct apollo_gamepad_t {
+      std::unique_ptr<apollo::input::Device> device;  ///< Apollo HID virtual device.
+      feedback_queue_t feedback_queue;  ///< Client feedback queue.
+      std::uint16_t client_relative_index = 0;  ///< Client-relative controller index.
+      apollo::input::ImuSample imu;  ///< Latest combined gyro and accelerometer sample.
+    };
+    std::array<apollo_gamepad_t, MAX_GAMEPADS> apollo_gamepads;  ///< Apollo HID devices by Sunshine slot.
   };
+
+  /**
+   * @brief Translate Sunshine button flags into the portable ApolloInput mask.
+   * @param state Sunshine gamepad report.
+   * @return ApolloInput button and paddle bits.
+   */
+  apollo::input::GamepadState apollo_gamepad_state(const gamepad_state_t &state) {
+    using apollo::input::Button;
+    apollo::input::GamepadState result;
+    const auto set = [&](std::uint32_t flag, Button button) {
+      result.set(button, (state.buttonFlags & flag) != 0);
+    };
+    set(A, Button::a);
+    set(B, Button::b);
+    set(X, Button::x);
+    set(Y, Button::y);
+    set(DPAD_UP, Button::dpad_up);
+    set(DPAD_DOWN, Button::dpad_down);
+    set(DPAD_LEFT, Button::dpad_left);
+    set(DPAD_RIGHT, Button::dpad_right);
+    set(START, Button::start);
+    set(BACK, Button::back);
+    set(HOME, Button::guide);
+    set(LEFT_STICK, Button::left_thumb);
+    set(RIGHT_STICK, Button::right_thumb);
+    set(LEFT_BUTTON, Button::left_shoulder);
+    set(RIGHT_BUTTON, Button::right_shoulder);
+    set(TOUCHPAD_BUTTON, Button::touchpad_click);
+    set(MISC_BUTTON, Button::share);
+    set(PADDLE1, Button::paddle1);
+    set(PADDLE2, Button::paddle2);
+    set(PADDLE3, Button::paddle3);
+    set(PADDLE4, Button::paddle4);
+    result.left_trigger = state.lt;
+    result.right_trigger = state.rt;
+    result.left_x = state.lsX;
+    result.left_y = state.lsY;
+    result.right_x = state.rsX;
+    result.right_y = state.rsY;
+    return result;
+  }
+
+  /**
+   * @brief Select an Apollo HID profile from configuration and client metadata.
+   * @param metadata Client-reported controller family and feature flags.
+   * @return Preferred ApolloInput profile.
+   */
+  apollo::input::Profile apollo_profile(const gamepad_arrival_t &metadata) {
+    if (config::input.gamepad != "auto"sv) {
+      apollo::input::Profile configured;
+      if (apollo::input::profile_from_string(config::input.gamepad, configured) && configured != apollo::input::Profile::xbox_360) {
+        return configured;
+      }
+    }
+
+    apollo::input::ControllerDescription description;
+    switch (metadata.type) {
+      case LI_CTYPE_XBOX:
+        description.family = apollo::input::ControllerFamily::xbox;
+        break;
+      case LI_CTYPE_PS:
+        description.family = apollo::input::ControllerFamily::playstation;
+        break;
+      case LI_CTYPE_NINTENDO:
+        description.family = apollo::input::ControllerFamily::nintendo;
+        break;
+      case LI_CTYPE_STEAM:
+        description.family = apollo::input::ControllerFamily::steam;
+        break;
+      default:
+        description.family = apollo::input::ControllerFamily::unknown;
+        break;
+    }
+    description.has_touchpad = (metadata.capabilities & LI_CCAP_TOUCHPAD) != 0;
+    description.has_motion = (metadata.capabilities & (LI_CCAP_ACCEL | LI_CCAP_GYRO)) != 0;
+    description.has_paddles = (metadata.supportedButtons & (PADDLE1 | PADDLE2 | PADDLE3 | PADDLE4)) != 0;
+    description.has_share = (metadata.supportedButtons & MISC_BUTTON) != 0;
+    if ((config::input.motion_as_ds4 && description.has_motion) ||
+        (config::input.touchpad_as_ds4 && description.has_touchpad)) {
+      description.family = apollo::input::ControllerFamily::playstation;
+    }
+    return apollo::input::recommended_profile(description);
+  }
+
+  /**
+   * @brief Map ApolloInput profiles to Sunshine's stable configuration names.
+   * @param profile ApolloInput profile.
+   * @return Name accepted by the existing gamepad configuration parser.
+   */
+  std::string apollo_profile_name(apollo::input::Profile profile) {
+    switch (profile) {
+      case apollo::input::Profile::xbox_360:
+        return "x360";
+      case apollo::input::Profile::xbox_one:
+        return "xone";
+      case apollo::input::Profile::xbox_series:
+        return "xseries";
+      case apollo::input::Profile::xbox_elite:
+        return "xbox_elite";
+      case apollo::input::Profile::dualshock4:
+        return "ds4";
+      case apollo::input::Profile::dualsense:
+        return "ds5";
+      case apollo::input::Profile::dualsense_edge:
+        return "ds5_edge";
+      case apollo::input::Profile::switch_pro:
+        return "switch";
+      case apollo::input::Profile::steam_controller:
+        return "steam_controller";
+      case apollo::input::Profile::steam_deck:
+        return "steam_deck";
+      case apollo::input::Profile::generic:
+        return "generic";
+    }
+    return "generic";
+  }
+
+  /**
+   * @brief Forward Apollo HID output reports to Moonlight's feedback queue.
+   * @param feedback_queue Queue owned by the active streaming client.
+   * @param client_relative_index Controller index used by the client protocol.
+   * @param feedback Backend feedback report.
+   */
+  void apollo_feedback(
+    const feedback_queue_t &feedback_queue,
+    std::uint16_t client_relative_index,
+    const apollo::input::Feedback &feedback
+  ) {
+    if (!feedback_queue) {
+      return;
+    }
+    switch (feedback.type) {
+      case apollo::input::FeedbackType::rumble:
+        if (config::input.forward_rumble) {
+          feedback_queue->raise(gamepad_feedback_msg_t::make_rumble(client_relative_index, feedback.low_frequency, feedback.high_frequency));
+          feedback_queue->raise(gamepad_feedback_msg_t::make_rumble_triggers(client_relative_index, feedback.left_trigger_rumble, feedback.right_trigger_rumble));
+        }
+        break;
+      case apollo::input::FeedbackType::led:
+        feedback_queue->raise(gamepad_feedback_msg_t::make_rgb_led(client_relative_index, feedback.led_red, feedback.led_green, feedback.led_blue));
+        if (feedback.player_leds != 0) {
+          feedback_queue->raise(gamepad_feedback_msg_t::make_player_leds(client_relative_index, feedback.player_leds, 0));
+        }
+        break;
+      default:
+        break;
+    }
+  }
+
+  /**
+   * @brief Bind client feedback and request motion reports for an Apollo device.
+   * @param slot Per-controller Apollo HID state.
+   */
+  void bind_apollo_gamepad_feedback(input_raw_t::apollo_gamepad_t &slot) {
+    slot.device->set_feedback_callback([&slot](const apollo::input::Feedback &feedback) {
+      apollo_feedback(slot.feedback_queue, slot.client_relative_index, feedback);
+    });
+    if (slot.feedback_queue && slot.device->info().capabilities.imu) {
+      slot.feedback_queue->raise(gamepad_feedback_msg_t::make_motion_event_state(slot.client_relative_index, LI_MOTION_TYPE_ACCEL, 100));
+      slot.feedback_queue->raise(gamepad_feedback_msg_t::make_motion_event_state(slot.client_relative_index, LI_MOTION_TYPE_GYRO, 100));
+    }
+  }
 
   /**
    * @brief Check whether the libvirtualhid runtime should receive gamepad allocations.
@@ -573,7 +748,19 @@ namespace platf {
   input_t input() {
     input_t result {new input_raw_t {}};
 
-    if (auto &raw = *result; config::input.controller && !should_use_virtualhid_gamepads(raw) && virtualhid::should_try_vigembus_fallback(config::input.gamepad, false, config::input.gamepad_driver)) {
+    if (config::input.controller && config::input.gamepad_driver == config::GAMEPAD_DRIVER_APOLLOHID) {
+      auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_hid);
+      std::string error;
+      if (backend->available(&error)) {
+        result->apollohid = std::move(backend);
+        BOOST_LOG(info) << "Apollo HID gamepad driver is available"sv;
+      } else {
+        BOOST_LOG(warning) << "Apollo HID gamepad driver is unavailable: "sv << error;
+      }
+    }
+
+    if (auto &raw = *result; config::input.controller && config::input.gamepad_driver != config::GAMEPAD_DRIVER_APOLLOHID &&
+                              !should_use_virtualhid_gamepads(raw) && virtualhid::should_try_vigembus_fallback(config::input.gamepad, false, config::input.gamepad_driver)) {
       if (config::input.gamepad_driver == config::GAMEPAD_DRIVER_VIGEMBUS) {
         BOOST_LOG(info) << "ViGEmBus is selected as the only virtual gamepad driver"sv;
       } else if (raw.virtualhid.runtime && raw.virtualhid.runtime->capabilities().supports_gamepad) {
@@ -677,6 +864,26 @@ namespace platf {
 
   int alloc_gamepad(input_t &input, const gamepad_id_t &id, const gamepad_arrival_t &metadata, feedback_queue_t feedback_queue) {
     auto raw = (input_raw_t *) input.get();
+    if (config::input.gamepad_driver == config::GAMEPAD_DRIVER_APOLLOHID) {
+      if (!raw->apollohid || id.globalIndex >= raw->apollo_gamepads.size()) {
+        return -1;
+      }
+      auto &slot = raw->apollo_gamepads[id.globalIndex];
+      std::string error;
+      slot.device = raw->apollohid->create_compatible(apollo_profile(metadata), "Apollo Stream Controller", &error);
+      if (!slot.device) {
+        BOOST_LOG(warning) << "Apollo HID could not create gamepad "sv << id.globalIndex << ": "sv << error;
+        return -1;
+      }
+      slot.device->set_deadzone({
+        static_cast<std::uint8_t>(config::input.gamepad_stick_deadzone),
+        static_cast<std::uint8_t>(config::input.gamepad_trigger_deadzone),
+      });
+      slot.feedback_queue = std::move(feedback_queue);
+      slot.client_relative_index = id.clientRelativeIndex;
+      bind_apollo_gamepad_feedback(slot);
+      return 0;
+    }
     const auto use_virtualhid = should_use_virtualhid_gamepads(*raw);
 
     if (use_virtualhid && virtualhid::alloc_gamepad(raw->virtualhid, id, metadata, feedback_queue) == 0) {
@@ -744,6 +951,14 @@ namespace platf {
   int rebind_gamepad(input_t &input, const gamepad_id_t &id, feedback_queue_t feedback_queue) {
     auto raw = (input_raw_t *) input.get();
 
+    if (id.globalIndex < raw->apollo_gamepads.size() && raw->apollo_gamepads[id.globalIndex].device) {
+      auto &slot = raw->apollo_gamepads[id.globalIndex];
+      slot.feedback_queue = std::move(feedback_queue);
+      slot.client_relative_index = id.clientRelativeIndex;
+      bind_apollo_gamepad_feedback(slot);
+      return 0;
+    }
+
     if (virtualhid::has_gamepad(raw->virtualhid, id.globalIndex)) {
       return virtualhid::rebind_gamepad(raw->virtualhid, id, std::move(feedback_queue));
     }
@@ -757,6 +972,12 @@ namespace platf {
 
   void free_gamepad(input_t &input, int nr) {
     auto raw = (input_raw_t *) input.get();
+
+    if (nr >= 0 && static_cast<std::size_t>(nr) < raw->apollo_gamepads.size() && raw->apollo_gamepads[nr].device) {
+      raw->apollo_gamepads[nr].device->disconnect();
+      raw->apollo_gamepads[nr] = {};
+      return;
+    }
 
     if (virtualhid::has_gamepad(raw->virtualhid, nr)) {
       virtualhid::free_gamepad(raw->virtualhid, nr);
@@ -1021,6 +1242,15 @@ namespace platf {
    */
   void gamepad_update(input_t &input, int nr, const gamepad_state_t &gamepad_state) {
     auto raw = (input_raw_t *) input.get();
+    if (nr >= 0 && static_cast<std::size_t>(nr) < raw->apollo_gamepads.size() && raw->apollo_gamepads[nr].device) {
+      auto state = apollo_gamepad_state(gamepad_state);
+      const auto &device = raw->apollo_gamepads[nr].device;
+      if (config::input.ds4_back_as_touchpad_click && device->info().capabilities.touchpad && (gamepad_state.buttonFlags & BACK)) {
+        state.set(apollo::input::Button::touchpad_click, true);
+      }
+      device->update(state);
+      return;
+    }
     if (virtualhid::has_gamepad(raw->virtualhid, nr)) {
       virtualhid::gamepad_update(raw->virtualhid, nr, gamepad_state);
       return;
@@ -1199,6 +1429,13 @@ namespace platf {
    */
   void gamepad_touch(input_t &input, const gamepad_touch_t &touch) {
     auto raw = (input_raw_t *) input.get();
+    if (touch.id.globalIndex < raw->apollo_gamepads.size() && raw->apollo_gamepads[touch.id.globalIndex].device) {
+      const auto active = (touch.eventType == LI_TOUCH_EVENT_DOWN || touch.eventType == LI_TOUCH_EVENT_MOVE) && touch.pressure > 0.0F;
+      const auto x = static_cast<std::uint16_t>(std::clamp(touch.x, 0.0F, 1.0F) * 1919.0F);
+      const auto y = static_cast<std::uint16_t>(std::clamp(touch.y, 0.0F, 1.0F) * 942.0F);
+      raw->apollo_gamepads[touch.id.globalIndex].device->update_touchpad({active, x, y});
+      return;
+    }
     if (virtualhid::has_gamepad(raw->virtualhid, touch.id.globalIndex)) {
       virtualhid::gamepad_touch(raw->virtualhid, touch);
       return;
@@ -1233,6 +1470,24 @@ namespace platf {
    */
   void gamepad_motion(input_t &input, const gamepad_motion_t &motion) {
     auto raw = (input_raw_t *) input.get();
+    if (motion.id.globalIndex < raw->apollo_gamepads.size() && raw->apollo_gamepads[motion.id.globalIndex].device) {
+      auto &slot = raw->apollo_gamepads[motion.id.globalIndex];
+      if (motion.motionType == LI_MOTION_TYPE_GYRO) {
+        constexpr float degrees_to_radians = 0.017453292519943295F;
+        slot.imu.gyro_x = motion.x * degrees_to_radians;
+        slot.imu.gyro_y = motion.y * degrees_to_radians;
+        slot.imu.gyro_z = motion.z * degrees_to_radians;
+      } else if (motion.motionType == LI_MOTION_TYPE_ACCEL) {
+        slot.imu.accel_x = motion.x;
+        slot.imu.accel_y = motion.y;
+        slot.imu.accel_z = motion.z;
+      } else {
+        return;
+      }
+      slot.imu.timestamp_us = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+      slot.device->update_imu(slot.imu);
+      return;
+    }
     if (virtualhid::has_gamepad(raw->virtualhid, motion.id.globalIndex)) {
       virtualhid::gamepad_motion(raw->virtualhid, motion);
       return;
@@ -1266,6 +1521,9 @@ namespace platf {
    */
   void gamepad_battery(input_t &input, const gamepad_battery_t &battery) {
     auto raw = (input_raw_t *) input.get();
+    if (battery.id.globalIndex < raw->apollo_gamepads.size() && raw->apollo_gamepads[battery.id.globalIndex].device) {
+      return;
+    }
     if (virtualhid::has_gamepad(raw->virtualhid, battery.id.globalIndex)) {
       virtualhid::gamepad_battery(raw->virtualhid, battery);
       return;
@@ -1300,6 +1558,13 @@ namespace platf {
     static std::vector<supported_gamepad_t> gps;
     if (!input || !input->get()) {
       gps = virtualhid::static_supported_gamepads();
+      auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_hid);
+      for (const auto profile : backend->supported_profiles()) {
+        const auto name = apollo_profile_name(profile);
+        if (std::ranges::none_of(gps, [&](const auto &gamepad) { return gamepad.name == name; })) {
+          gps.push_back({name, true, {}});
+        }
+      }
       return gps;
     }
 
@@ -1311,6 +1576,17 @@ namespace platf {
 
     if (config::input.gamepad_driver == config::GAMEPAD_DRIVER_VIGEMBUS) {
       gps = vigembus_supported_gamepads(raw->vigem != nullptr);
+      return gps;
+    }
+
+    if (config::input.gamepad_driver == config::GAMEPAD_DRIVER_APOLLOHID) {
+      gps.clear();
+      const auto available = raw->apollohid != nullptr;
+      const auto reason = available ? "" : "gamepads.apollohid-not-available";
+      auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_hid);
+      for (const auto profile : backend->supported_profiles()) {
+        gps.push_back({apollo_profile_name(profile), available, reason});
+      }
       return gps;
     }
 
@@ -1345,7 +1621,10 @@ namespace platf {
   platform_caps::caps_t get_capabilities() {
     platform_caps::caps_t caps = 0;
 
-    if (config::input.gamepad_driver != config::GAMEPAD_DRIVER_NONE && virtualhid::configured_gamepad_supports_controller_extensions()) {
+    const auto apollohid_extensions = config::input.gamepad_driver == config::GAMEPAD_DRIVER_APOLLOHID &&
+                                      (config::input.gamepad == "auto"sv || config::input.gamepad == "ds4"sv || config::input.gamepad == "ds5"sv ||
+                                       config::input.gamepad == "ds5_edge"sv || config::input.gamepad == "steam_controller"sv || config::input.gamepad == "steam_deck"sv);
+    if (config::input.gamepad_driver != config::GAMEPAD_DRIVER_NONE && (virtualhid::configured_gamepad_supports_controller_extensions() || apollohid_extensions)) {
       caps |= platform_caps::controller_touch;
     }
 

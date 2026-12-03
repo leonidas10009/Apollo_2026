@@ -70,6 +70,16 @@ endif()
 # libvirtualhid
 add_subdirectory("${CMAKE_SOURCE_DIR}/third-party/libvirtualhid")
 list(APPEND SUNSHINE_EXTERNAL_LIBRARIES libvirtualhid::libvirtualhid)
+
+if(WIN32)
+    set(APOLLO_INPUT_BUILD_TESTS OFF)
+    set(APOLLO_INPUT_BUILD_EXAMPLES OFF)
+    set(APOLLO_INPUT_BUILD_TOOLS OFF)
+    set(APOLLO_INPUT_WITH_VIGEM OFF)
+    set(APOLLO_INPUT_WITH_APOLLO_HID ON)
+    add_subdirectory("${CMAKE_SOURCE_DIR}/libs/apollo-input" "${CMAKE_BINARY_DIR}/libs/apollo-input")
+    list(APPEND SUNSHINE_EXTERNAL_LIBRARIES apollo::input)
+endif()
 list(APPEND PLATFORM_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/platform/virtualhid_input.h"
         "${CMAKE_SOURCE_DIR}/src/platform/virtualhid_input.cpp")

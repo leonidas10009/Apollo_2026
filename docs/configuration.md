@@ -550,7 +550,7 @@ paired-client state, so non-administrators must not be able to read or write it.
             @endcode</td>
     </tr>
     <tr>
-        <td rowspan="4">Choices</td>
+        <td rowspan="5">Choices</td>
         <td>all</td>
         <td>Windows only: prefer Virtual HID Broker when it is available and licensed, with ViGEmBus as a limited fallback.</td>
     </tr>
@@ -566,12 +566,14 @@ paired-client state, so non-administrators must not be able to read or write it.
         <td>none</td>
         <td>Disable virtual gamepads on Windows and macOS without changing keyboard or mouse input. Suppress broker and driver choice notices.</td>
     </tr>
+    <tr>
+        <td>apollohid</td>
+        <td>Windows only. Use the installed Apollo HID UMDF2 + VHF driver. Requires Apollo HID 0.1.0.6 or newer. Xbox profiles are HID and do not provide XInput; select ViGEmBus when XInput compatibility is required.</td>
+    </tr>
 </table>
 
-@note{Apollo HID (`gamepad_driver = apollohid`) is **not a host-selectable value
-yet**. The native UMDF2 + VHF backend is implemented and available through
-ApolloInput Nova; host integration and fallback are tracked in
-`apollo HID/docs/RELEASE-READINESS.md`.}
+@note{`apollohid` is an explicit backend selection. It does not participate in
+`all`, which retains the existing Virtual HID Broker and ViGEmBus behavior.}
 
 ### gamepad
 
@@ -583,6 +585,7 @@ ApolloInput Nova; host integration and fallback are tracked in
             reported by the client. If the type is unknown, Apollo can select a PlayStation-style
             controller from reported motion or touchpad support; otherwise it uses an Xbox-style controller.
             @note{When gamepad_driver is `vigembus` on Windows, only auto, x360, and ds4 are available.}
+            @note{When gamepad_driver is `apollohid` on Windows, x360 is unavailable. Apollo HID exposes generic, DS4/DS5/Edge, Xbox One/Series/Elite, Switch Pro and Steam Controller/Deck HID profiles.}
         </td>
     </tr>
     <tr>

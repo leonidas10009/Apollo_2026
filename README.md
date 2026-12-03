@@ -30,6 +30,8 @@ If Apollo 2026 is useful to you, you can [buy me a coffee](https://buymeacoffee.
 - [x] Permission management for clients
 - [x] Built-in update checker with dashboard and tray notifications, plus verified assisted updates on Windows
 - [x] Clipboard sync
+- [x] Windows Apollo HID backend with explicit profile selection. Xbox HID
+  profiles do not expose XInput; ViGEmBus remains available for XInput clients.
 - [x] Commands for client connection/disconnection (checkout [Auto pause/resume games](https://github.com/ClassicOldSong/Apollo/wiki/Auto-pause-resume-games))
 - [x] Input only mode
 
@@ -76,11 +78,12 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 ## Current status
 
-**Apollo 2026 1.0.2** is the current release, based on Sunshine `2026.1116.25010`.
+**Apollo 2026 1.1.0** is the current release, based on Sunshine `2026.1116.25010`.
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP.
-- Native tests: **964 tests / 950 pass / 14 skipped / 0 failed** (CTest, last recorded run).
-- Web UI: **262 tests pass**; `npm audit` reports 0 vulnerabilities.
+- Windows host build and production Web UI build complete for this release.
+- CI runs CTest, Web UI tests, script tests, and structure/localization checks on
+  the pushed release commit.
 - Remote server commands: authenticated `POST /servercmd?index=N` for power actions
   from Artemis without starting a stream.
 - SudoVDA is bundled and installed by the Windows installer.
@@ -88,8 +91,10 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 - ViGEmBus 1.22.0 can be installed separately as a free Xbox 360/DS4 fallback.
 - Configurable gamepad stick/trigger deadzones, radial anti-drift filtering and
   resume neutralization (ApolloInput Nova precision path).
-- Apollo HID (UMDF2 + VHF) backend is implemented in ApolloInput Nova but **not
-  yet selected by the host**; `gamepad_driver` remains ViGEmBus/libvirtualhid.
+- Apollo HID (UMDF2 + VHF) is available as the explicit Windows
+  `gamepad_driver = apollohid` option. Xbox profiles are HID and do not expose
+  XInput. The backend requires Apollo HID 0.1.0.6 or newer; host hardware testing
+  remains pending.
 
 See [docs/status.md](docs/status.md) for artifacts, verification, known limitations and the
 remaining runtime tests (pairing, streaming, clean-machine installer and code signing).

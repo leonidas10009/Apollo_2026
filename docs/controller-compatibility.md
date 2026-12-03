@@ -333,10 +333,12 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
    profile-aware uinput, ViGEm capability reporting. *(done)*
 2. **ApolloInput Nova 0.3.0**: Apollo HID backend, one client handle per device,
    DS4 touchpad/IMU/battery/feedback, explicit backend selection. *(current)*
-3. **Apollo host integration**: `gamepad_driver = apollohid` with per-profile
-   selection and ViGEmBus/libvirtualhid fallback.
+3. **Apollo host integration**: explicit `gamepad_driver = apollohid`, per-profile
+   selection and per-device host input/feedback lifecycle. *(implemented; hardware
+   validation remains)*
 4. **Advanced Apollo HID profiles**: DualSense, Xbox One/Series, Elite, Edge,
-   Switch Pro, Steam Controller/Deck, adaptive triggers and paddles.
+   Switch Pro, Steam Controller/Deck and paddles. *(implemented as HID profiles;
+   adaptive-trigger forwarding is not available in the host adapter)*
 5. **Linux UHID backend**: full HID profiles, IMU, touchpad and adaptive triggers.
 6. **macOS IOHID/DriverKit backend**: requires entitlements and notarization.
 7. **Switch 2 / Steam dual-touchpad model**: extend the profile model once the
@@ -359,7 +361,7 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
 - [x] Profile registry and report encoders for all built-in profiles.
 - [ ] Apollo HID multi-pad test on hardware after installing driver 0.1.0.6.
 - [ ] Validate DS5/Edge, Xbox, Switch Pro and Steam compatibility descriptors.
-- [ ] Apollo host integration with `gamepad_driver = apollohid`.
+- [ ] Apollo host integration hardware test with `gamepad_driver = apollohid`.
 - [ ] Linux uinput test on real hardware (`evtest`, `jstest`, SDL3 testcontroller).
 - [ ] Steam Input recognition for each uinput profile.
 - [ ] DualSense adaptive trigger test on Apollo HID.

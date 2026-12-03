@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## Apollo 2026 1.1.0 — 2026-12-03
+
+Feature release based on Sunshine `2026.1116.25010`.
 
 ### Client defaults
 
+- Documented Artemis TV alongside Artemis 2026 as a supported companion Android TV client.
 - Newly paired clients after the first device now default to **Launch Apps** plus
   every input type (controller, touch, pen, mouse and keyboard), mask `0x07001F00`.
   Clipboard, file transfer and server-command permissions remain disabled.
@@ -42,9 +45,21 @@
   hardcoded English from the update, permission, Featured Apps, log and credential
   screens.
 
-### Verification
+### Apollo HID virtual gamepad backend
 
-- 964 C++ tests (950 pass, 14 skipped, 0 failures) and 262 Web UI tests.
+- Linked ApolloInput Nova 0.3.0 and its Apollo HID UMDF2 + VHF backend into the
+  Windows host.
+- Added the explicit `gamepad_driver = apollohid` option with profile selection
+  for Xbox One/Series/Elite, DS4/DualSense/Edge, Switch Pro, Steam Controller/Deck
+  and generic HID. The existing `all` policy is unchanged.
+- Routed per-controller buttons, axes, triggers, touch, motion and supported
+  rumble/LED feedback through ApolloInput. Apollo HID Xbox profiles are HID and
+  do not provide XInput; use ViGEmBus for XInput compatibility.
+- Forwarded configured stick/trigger deadzones and PlayStation-style profile
+  preferences to Apollo HID. Battery and adaptive-trigger feedback are not yet
+  exposed by the host adapter.
+- Updated the Input UI, configuration reference, compatibility notes and status
+  documentation. Hardware validation of the host integration remains open.
 
 ## Apollo 2026 1.0.2 — 2026-11-21
 
@@ -73,9 +88,8 @@ Maintenance release with controller integration, session cleanup and Web UI upda
   controllers and DS4/DS5 feedback/touchpad/IMU.
 - Added safe PnP driver-version probing; the backend refuses driver 0.1.0.5
   before opening a control handle.
-- The host does **not** select Apollo HID yet: `gamepad_driver` is unchanged and
-  virtual pads continue to use ViGEmBus/libvirtualhid. Integration is tracked in
-  `apollo HID/docs/RELEASE-READINESS.md`.
+- At this release, Apollo HID was not yet linked or selectable from the host;
+  host integration followed in 1.1.0.
 
 ### Gamepad precision and compatibility
 

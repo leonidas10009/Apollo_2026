@@ -74,7 +74,9 @@ const config = ref(props.config)
 const keybindingPairs = ref(parseKeybindings(config.value.keybindings))
 
 const vigembusGamepads = new Set(['auto', 'x360', 'ds4'])
+const apollohidGamepads = new Set(['xbox_elite', 'ds5_edge', 'steam_controller', 'steam_deck'])
 const vigembusOnly = computed(() => props.platform === 'windows' && config.value.gamepad_driver === 'vigembus')
+const apollohidOnly = computed(() => props.platform === 'windows' && config.value.gamepad_driver === 'apollohid')
 const gamepadDriverSelection = computed({
   get: () => props.platform === 'macos' && !config.value.gamepad_driver ? 'virtualhid' : config.value.gamepad_driver,
   set: value => { config.value.gamepad_driver = value },
@@ -101,6 +103,8 @@ const activeGamepadBackendKey = computed(() => {
       return 'config.gamepad_driver_virtualhid'
     case 'vigembus':
       return 'config.gamepad_driver_vigembus'
+    case 'apollohid':
+      return 'config.gamepad_driver_apollohid'
     case 'none':
       return 'config.gamepad_driver_none'
     default:
@@ -138,6 +142,12 @@ watch(
     if (props.platform === 'windows' && gamepadDriver === 'vigembus' && !vigembusGamepads.has(config.value.gamepad)) {
       config.value.gamepad = 'auto'
     }
+    if (props.platform === 'windows' && gamepadDriver === 'apollohid' && config.value.gamepad === 'x360') {
+      config.value.gamepad = 'auto'
+    }
+    if (props.platform === 'windows' && gamepadDriver !== 'apollohid' && apollohidGamepads.has(config.value.gamepad)) {
+      config.value.gamepad = 'auto'
+    }
   },
 )
 </script>
@@ -160,6 +170,7 @@ watch(
         <option v-if="platform === 'windows'" value="all">{{ $t('config.gamepad_driver_all') }}</option>
         <option value="virtualhid">{{ $t('config.gamepad_driver_virtualhid') }}</option>
         <option v-if="platform === 'windows'" value="vigembus">{{ $t('config.gamepad_driver_vigembus') }}</option>
+        <option v-if="platform === 'windows'" value="apollohid">{{ $t('config.gamepad_driver_apollohid') }}</option>
         <option value="none">{{ $t('config.gamepad_driver_none') }}</option>
       </select>
       <div class="form-text">{{ $t(platform === 'macos' ? 'config.gamepad_driver_macos_desc' : 'config.gamepad_driver_desc') }}</div>
@@ -202,12 +213,19 @@ watch(
         <option value="auto">{{ $t('_common.auto') }}</option>
 
         <option v-if="!vigembusOnly" value="generic">{{ $t("config.gamepad_generic") }}</option>
-        <option value="x360">{{ $t('config.gamepad_x360') }}</option>
-        <option v-if="!vigembusOnly" value="xone">{{ $t("config.gamepad_xone") }}</option>
-        <option v-if="!vigembusOnly" value="xseries">{{ $t("config.gamepad_xseries") }}</option>
+        <option v-if="!apollohidOnly" value="x360">{{ $t('config.gamepad_x360') }}</option>
+        <option v-if="!vigembusOnly && !apollohidOnly" value="xone">{{ $t("config.gamepad_xone") }}</option>
+        <option v-if="!vigembusOnly && !apollohidOnly" value="xseries">{{ $t("config.gamepad_xseries") }}</option>
+        <option v-if="apollohidOnly" value="xone">{{ $t("config.gamepad_xone") }}</option>
+        <option v-if="apollohidOnly" value="xseries">{{ $t("config.gamepad_xseries") }}</option>
+        <option v-if="apollohidOnly" value="xbox_elite">{{ $t("config.gamepad_xelite") }}</option>
         <option value="ds4">{{ $t('config.gamepad_ds4') }}</option>
-        <option v-if="!vigembusOnly" value="ds5">{{ $t("config.gamepad_ds5") }}</option>
+        <option v-if="!vigembusOnly && !apollohidOnly" value="ds5">{{ $t("config.gamepad_ds5") }}</option>
+        <option v-if="apollohidOnly" value="ds5">{{ $t("config.gamepad_ds5") }}</option>
+        <option v-if="apollohidOnly" value="ds5_edge">{{ $t("config.gamepad_ds5_edge") }}</option>
         <option v-if="!vigembusOnly" value="switch">{{ $t("config.gamepad_switch") }}</option>
+        <option v-if="apollohidOnly" value="steam_controller">{{ $t("config.gamepad_steam_controller") }}</option>
+        <option v-if="apollohidOnly" value="steam_deck">{{ $t("config.gamepad_steam_deck") }}</option>
       </select>
       <div class="form-text">{{ $t('config.gamepad_desc') }}</div>
     </div>
@@ -279,7 +297,7 @@ watch(
                   ></Checkbox>
                 </template>
                 <!-- Virtual HID option: Controller MAC randomization -->
-                <template v-if="config.gamepad_driver !== 'vigembus' && (config.gamepad === 'ds4' || config.gamepad === 'ds5' || config.gamepad === 'auto')">
+                <template v-if="config.gamepad_driver !== 'vigembus' && config.gamepad_driver !== 'apollohid' && (config.gamepad === 'ds4' || config.gamepad === 'ds5' || config.gamepad === 'auto')">
                   <Checkbox class="mb-3"
                             id="virtualhid_randomize_mac"
                             locale-prefix="config"
