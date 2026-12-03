@@ -45,6 +45,7 @@ jobs:
             mingw-w64-ucrt-x86_64-harfbuzz
             mingw-w64-ucrt-x86_64-libtiff
             mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-nlohmann-json
             mingw-w64-ucrt-x86_64-onevpl
             mingw-w64-ucrt-x86_64-openssl
             mingw-w64-ucrt-x86_64-opus
