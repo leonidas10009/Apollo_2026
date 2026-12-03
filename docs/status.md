@@ -25,9 +25,11 @@
 | `Apollo-1.1.0-win64-portable.zip` | Attached to the `v1.1.0` GitHub release | Listed in `SHA256SUMS.txt` |
 
 Both packages are produced by CPack. The installer and portable ZIP include
-`LICENSE`, `NOTICE`, `CREDITS.md`, web assets, the SudoVDA package, setup scripts,
-tools and `zlib1.dll`. Binaries and installer are unsigned. Apollo HID itself is
-not bundled; install Apollo HID 0.1.0.6 or newer separately to select that backend.
+`LICENSE`, `NOTICE`, `CREDITS.md`, the Apollo HID MIT notice, web assets, the
+SudoVDA package, setup scripts, tools and `zlib1.dll`. Binaries and installer
+are unsigned. The host binary statically links Apollo HID client/core code from
+the private sibling checkout used to build this release. The UMDF2 driver
+package is not included; install Apollo HID 0.1.0.6 or newer separately.
 
 ## Verification for 1.1.0
 
@@ -37,10 +39,11 @@ not bundled; install Apollo HID 0.1.0.6 or newer separately to select that backe
 | Web UI production build | Vite build completed successfully on 2026-12-03 |
 | Locale JSON | English catalog parses; new backend and availability strings are present |
 | `git diff --check` | Clean before release |
-| Host CTest | Not run locally for this release; the Windows workflow runs CTest on pushes to `main` |
-| Web UI unit tests | Not run locally for this release; the Web CI workflow runs the test suite |
+| Host CTest | Not run locally. Native Windows CI failed during CMake configuration on the release commit; compilation and CTest were skipped |
+| Web UI CI | Passed on the release commit |
 | Apollo HID host hardware | Not verified in this release; physical multi-pad and feedback checks remain open |
-| Release packages | CPack Windows installer and portable ZIP are attached to the GitHub release; checksums are in `SHA256SUMS.txt` |
+| Source-build reproducibility | Apollo HID client/core source is in a private sibling checkout, not this repository; source builds need `APOLLO_INPUT_APOLLO_HID_DIR` |
+| Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 
 ## Current controller backend state
 

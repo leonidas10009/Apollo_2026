@@ -19,6 +19,9 @@ credited under the terms of the license.
 - **Sunshine**: https://github.com/SunshineStream/Sunshine
 - **LizardByte**: https://github.com/LizardByte
 - **libvirtualhid**: https://github.com/LizardByte/libvirtualhid
+- **Apollo HID**: https://github.com/leonidas10009/apollo-HID — its MIT-licensed
+  client/core sources are statically linked into the optional Windows backend.
+  The UMDF2 driver package is separate and is not included with Apollo.
 
 Third-party components and trademarks remain the property of their respective owners. See
 `LICENSE`, `NOTICE`, and the dependency-specific license files for details.

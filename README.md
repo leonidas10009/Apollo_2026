@@ -82,8 +82,8 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP.
 - Windows host build and production Web UI build complete for this release.
-- CI runs CTest, Web UI tests, script tests, and structure/localization checks on
-  the pushed release commit.
+- Web CI passed on the release commit. Native Windows CI reached CMake
+  configuration but failed before compilation; CTest did not run there.
 - Remote server commands: authenticated `POST /servercmd?index=N` for power actions
   from Artemis without starting a stream.
 - SudoVDA is bundled and installed by the Windows installer.
@@ -93,8 +93,10 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
   resume neutralization (ApolloInput Nova precision path).
 - Apollo HID (UMDF2 + VHF) is available as the explicit Windows
   `gamepad_driver = apollohid` option. Xbox profiles are HID and do not expose
-  XInput. The backend requires Apollo HID 0.1.0.6 or newer; host hardware testing
-  remains pending.
+  XInput. This release statically links its client/core from the private sibling
+  `apollo HID` checkout; the UMDF2 driver package (0.1.0.6 or newer) must be
+  installed separately. A source build needs that sibling checkout explicitly;
+  host hardware testing remains pending.
 
 See [docs/status.md](docs/status.md) for artifacts, verification, known limitations and the
 remaining runtime tests (pairing, streaming, clean-machine installer and code signing).

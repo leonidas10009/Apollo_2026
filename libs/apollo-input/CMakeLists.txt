@@ -115,6 +115,10 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
         target_link_libraries(apollo-input PRIVATE setupapi)
         set(_apollo_input_apollo_hid_ready TRUE)
         message(STATUS "apollo-input: Apollo HID backend enabled from ${APOLLO_INPUT_APOLLO_HID_DIR}")
+        install(FILES "${APOLLO_INPUT_APOLLO_HID_DIR}/LICENSE"
+            DESTINATION "LICENSES"
+            RENAME "APOLLO-HID-MIT.txt"
+            COMPONENT application)
     endif()
 
     if(NOT _apollo_input_apollo_hid_ready)
