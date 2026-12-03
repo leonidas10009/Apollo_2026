@@ -1999,7 +1999,7 @@ namespace confighttp {
    * @param response The HTTP response object.
    * @param request The HTTP request object.
    *
-   * @api_examples{/api/updates/apply|:| POST|:| {"version":"1.0.3","allow_dirty":false}}
+   * @api_examples{/api/updates/apply|:| POST|:| {"version":"1.0.4","allow_dirty":false}}
    */
   void applyUpdate(const resp_https_t &response, const req_https_t &request) {
     if (!check_content_type(response, request, "application/json")) {

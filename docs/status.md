@@ -9,10 +9,10 @@
 | Item | Value |
 |---|---|
 | Product | Apollo 2026 |
-| Version | **1.0.3** |
+| Version | **1.0.4** |
 | Upstream base | Sunshine `2026.1116.25010` (`5716a2ac`) |
-| Git tag | **`v1.0.3`** |
-| GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.3 |
+| Git tag | **`v1.0.4`** |
+| GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.4 |
 | Windows executable | `apollo.exe` (internal CMake target `sunshine`) |
 | Publisher metadata | Apollo 2026 — https://github.com/leonidas10009/Apollo_2026 |
 | License | GPL-3.0-only |
@@ -21,29 +21,30 @@
 
 | Artifact | Size | SHA-256 |
 |---|---:|---|
-| `Apollo-1.0.3-win64-setup.exe` (NSIS) | 45,973,890 bytes | `b1baf45aaa268de21650a2822d590e77c0a5c4faf55b525d1075266912fda078` |
-| `Apollo-1.0.3-win64-portable.zip` | 63,136,669 bytes | `4c6840715bee03e5f4e28de2becabe93797f6c17d2fc343a67924bbc9050f270` |
+| `Apollo-1.0.4-win64-setup.exe` (NSIS) | pending | pending |
+| `Apollo-1.0.4-win64-portable.zip` | pending | pending |
 
 Both packages are produced by CPack. The installer and portable ZIP include
 `LICENSE`, `NOTICE`, `CREDITS.md`, the Apollo HID MIT notice, web assets, the
-SudoVDA package, setup scripts, tools and `zlib1.dll`. Binaries and installer
-are unsigned. The host binary statically links Apollo HID client/core code from
+SudoVDA package, setup scripts, tools, `version` and `zlib1.dll`. Binaries and
+installer are unsigned. The host binary statically links Apollo HID client/core code from
 the private sibling checkout used to build this release. The UMDF2 driver
 package is not included; install Apollo HID 0.1.0.6 or newer separately.
 
-## Verification for 1.0.3
+## Verification for 1.0.4
 
 | Area | Result |
 |---|---|
 | Windows native build | Passed locally with MSYS2 UCRT64 / GCC 16.2 / Ninja / Release; Apollo HID linked |
 | Web UI production build | Vite production build passed locally on 2026-12-03 |
-| Locale JSON | English catalog parses; new backend and availability strings are present |
+| Host CTest | Passed locally: **967 tests / 953 pass / 14 skipped / 0 failed** |
+| Web suite | **19 files / 263 tests pass** |
+| Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
+| Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | `git diff --check` | Clean before release |
-| Host CTest | Passed locally: `test_sunshine` (1/1 CTest target). Native Windows CI failed during CMake configuration; its build and CTest were skipped |
-| Web UI CI | Passed on the release commit |
-| Apollo HID host hardware | Not verified in this release; physical multi-pad and feedback checks remain open |
-| Source-build reproducibility | Apollo HID client/core source is in a private sibling checkout, not this repository; source builds need `APOLLO_INPUT_APOLLO_HID_DIR` |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
+| Signing | Binaries, installer and helper script remain unsigned |
+| Apollo HID host hardware | Not revalidated in this hotfix; physical multi-pad and feedback checks remain open |
 
 ## Current controller backend state
 
@@ -57,6 +58,27 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
   adapter. Driver and host hardware validation remain open.
 
 ## Previously verified host state
+### 2026-12-03 — updater verification fix (source only, not deployed)
+
+- **Root cause:** `updates.cpp` hashed the portable ZIP with
+  `util::hex(crypto::hash(...))`, which emits the digest bytes in reverse order.
+  Every assisted update failed SHA-256 verification even though the GitHub asset
+  was intact.
+- **Fix:** incremental OpenSSL hashing in standard lowercase order, size
+  validation, a handoff lock that prevents overlapping installers, cancellation
+  of in-flight downloads during shutdown, and an orphaned `applying` status that
+  is reported as a failure after a restart.
+- **Helper:** extracts and validates the package before stopping Apollo, mirrors
+  every package entry except `config`/`updates`, writes `version`, restores only
+  the entries it replaced, removes entries introduced by a failed attempt, and
+  prunes update artifacts older than 30 days.
+- **Verification:** CTest **967 tests / 953 pass / 14 skipped / 0 failed**; web
+  suite **19 files / 263 tests pass**; helper success and forced-failure rollback
+  verified in an isolated sandbox.
+- **Deployment:** the live installation remains 1.0.2-dirty. Because its hash
+  verifier is the broken component, the first corrected build must be installed
+  manually; the assisted path cannot repair itself.
+
 ### 2026-11-30 — structural review pass (deployed)
 
 A follow-up review rebuilt and retested the update, Web UI and GameStream

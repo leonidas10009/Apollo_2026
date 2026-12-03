@@ -1,5 +1,44 @@
 # Changelog
 
+## Apollo 2026 1.0.4 — 2026-12-03
+
+Hotfix release for the assisted Windows updater.
+
+### Update system
+
+- Fixed SHA-256 verification. The updater in 1.0.2/1.0.3 emitted the digest in
+  reverse byte order, so every portable update failed verification even when the
+  GitHub asset was intact.
+- Hashing is incremental and returns standard lowercase hexadecimal. The package
+  size is checked before hashing and the download is bounded by the expected size.
+- The updater refuses to start when free disk space is insufficient, cancels
+  downloads during shutdown, and serializes the installer handoff so two updates
+  cannot run concurrently.
+- Orphaned `applying` states are reported as failures, stale failures from a
+  different installed version are hidden, and the dashboard renders a single
+  error alert.
+- The PowerShell helper validates and extracts the package before stopping
+  Apollo, mirrors every package entry except `config`/`updates`, writes the
+  `version` file, removes files introduced by a failed attempt, and prunes update
+  artifacts older than 30 days.
+
+### Packaging
+
+- Portable packages and installers now include the installed `version` file.
+- The build directory's update helper is kept in sync with the source script.
+
+### Bootstrap
+
+- **1.0.2/1.0.3 installations cannot update themselves** because the broken
+  verifier is in the installed binary. Install 1.0.4 manually once. Assisted
+  updates work from 1.0.4 onward.
+
+### Validation
+
+- Native CTest: 967 tests, 953 passed, 14 skipped, 0 failed.
+- Web: 19 files / 263 tests passed; production build passed.
+- Helper success and forced-failure rollback verified in an isolated sandbox.
+
 ## Apollo 2026 1.0.3 — 2026-12-03
 
 Release based on Sunshine `2026.1116.25010`.
