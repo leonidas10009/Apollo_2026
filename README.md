@@ -94,11 +94,15 @@ verification.
 - Configurable gamepad stick/trigger deadzones, radial anti-drift filtering and
   resume neutralization (ApolloInput Nova precision path).
 - Apollo HID (UMDF2 + VHF) is available as the explicit Windows
-  `gamepad_driver = apollohid` option. Xbox profiles are HID and do not expose
-  XInput. This release statically links its client/core from the private sibling
-  `apollo HID` checkout; the UMDF2 driver package (0.1.0.6 or newer) must be
-  installed separately. A source build needs that sibling checkout explicitly;
-  host hardware testing remains pending.
+  `gamepad_driver = apollohid` option. The Web UI presents Apollo HID as the
+  free backend, describes each backend dynamically in all 22 supported locales
+  and suppresses Virtual HID Broker paid notices for Apollo HID. Xbox profiles
+  are HID and do not expose XInput. This release statically links its
+  client/core from the private sibling `apollo HID` checkout; the UMDF2 driver
+  package (0.1.0.6 or newer; 0.1.5.4 validated) must be installed separately. A
+  source build needs that sibling checkout explicitly. This machine runs
+  `gamepad_driver = apollohid`; game/Steam and broader hardware testing remain
+  pending.
 
 See [docs/status.md](docs/status.md) for artifacts, verification, known limitations and the
 remaining runtime tests (pairing, streaming, clean-machine installer and code signing).

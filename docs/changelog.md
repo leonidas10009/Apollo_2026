@@ -10,6 +10,21 @@
   and saturated correctly.
 - Added `InputAxisConversionTest.ConvertsXInputYToHidAxis`.
 
+### Web UI
+
+- Apollo HID is presented as the free backend in all 22 supported locales.
+- The gamepad backend description and the advanced-profile summary now change
+  with the selected backend: automatic Virtual HID Broker/ViGEmBus, Apollo HID,
+  Virtual HID Broker, ViGEmBus or None.
+- The input status panel reports Apollo HID as active and shows ApolloInput Nova
+  0.3.0.
+- Virtual HID Broker paid-driver notices are suppressed when
+  `gamepad_driver = apollohid`.
+- Removed stale translations that claimed DualSense, Switch Pro and Xbox Series
+  required Virtual HID Broker.
+- Web suite: 19 files / 264 tests passed; production build deployed as
+  `index-B9IE1PuG.js`.
+
 ## Apollo 2026 1.0.4 — 2026-12-04
 
 Hotfix release for the assisted Windows updater.

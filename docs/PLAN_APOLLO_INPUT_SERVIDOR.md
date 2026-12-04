@@ -1,6 +1,6 @@
 # Integración ApolloInput Nova en el host Apollo
 
-> Estado actualizado: **2026-12-03**. Este documento describe el backend del host Windows; no implica cambios necesarios en Artemis ni Artemis TV.
+> Estado actualizado: **2026-12-04**. Este documento describe el backend del host Windows; no implica cambios necesarios en Artemis ni Artemis TV.
 
 ## Estado
 
@@ -10,7 +10,9 @@ ApolloInput Nova 0.3.0 está enlazado desde `libs/apollo-input` en el build Wind
 gamepad_driver = apollohid
 ```
 
-La selección es opt-in y no altera `gamepad_driver = all`. Los backends Virtual HID Broker y ViGEmBus mantienen sus rutas existentes. La opción requiere Apollo HID 0.1.0.6 o posterior (protocolo 2); CMake incorpora las fuentes de cliente del checkout hermano `apollo HID` cuando está disponible.
+La selección es opt-in y no altera `gamepad_driver = all`. Los backends Virtual HID Broker y ViGEmBus mantienen sus rutas existentes. La opción requiere Apollo HID 0.1.0.6 o posterior (protocolo 2); la versión validada en este equipo es 0.1.5.4 (protocolo 3). CMake incorpora las fuentes de cliente del checkout hermano `apollo HID` cuando está disponible.
+
+En este equipo `gamepad_driver = apollohid` está configurado y el servicio está desplegado. La Web UI muestra descripciones y perfiles dinámicos por backend en los 22 idiomas soportados, y el aviso de pago de Virtual HID Broker se suprime cuando Apollo HID está seleccionado.
 
 ## Funciones conectadas
 
@@ -46,6 +48,8 @@ El perfil Xbox 360 no lo expone Apollo HID. Los perfiles Xbox de Apollo HID son 
 - [x] Build Windows del ejecutable Apollo.
 - [x] Build de producción de la Web UI.
 - [x] La opción de driver y los perfiles aparecen en configuración.
+- [x] `gamepad_driver = apollohid` configurado y servicio del host desplegado en este equipo.
+- [x] Descripciones dinámicas por backend en 22 idiomas y aviso de pago suprimido para Apollo HID.
 - [ ] Prueba de host con Apollo HID instalado: mandos simples y múltiples.
 - [ ] Verificar DS4/DualSense touchpad e IMU, rumble/LED y liberación al desconectar.
 - [ ] Confirmar que XInput permanece disponible por ViGEmBus.

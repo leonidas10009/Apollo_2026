@@ -113,6 +113,65 @@ const activeGamepadBackendKey = computed(() => {
 })
 
 /**
+ * @brief Translation key for the selected gamepad backend description.
+ *
+ * @return {string} Locale key describing the active backend choice.
+ */
+const gamepadDriverDescriptionKey = computed(() => {
+  if (props.platform === 'macos') {
+    return 'config.gamepad_driver_macos_desc'
+  }
+
+  switch (gamepadDriverSelection.value) {
+    case 'all':
+      return 'config.gamepad_driver_all_desc'
+    case 'apollohid':
+      return 'config.gamepad_driver_apollohid_desc'
+    case 'virtualhid':
+      return 'config.gamepad_driver_virtualhid_desc'
+    case 'vigembus':
+      return 'config.gamepad_driver_vigembus_desc'
+    case 'none':
+      return 'config.gamepad_driver_none_desc'
+    default:
+      return 'config.gamepad_driver_desc'
+  }
+})
+
+/**
+ * @brief Translation key for the ApolloInput Nova status description.
+ *
+ * @return {string} Locale key describing whether Apollo HID is active.
+ */
+const apolloInputDescriptionKey = computed(() =>
+  gamepadDriverSelection.value === 'apollohid'
+    ? 'config.apollo_input_desc_active'
+    : 'config.apollo_input_desc',
+)
+
+/**
+ * @brief Translation key for the profile summary of the selected backend.
+ *
+ * @return {string} Locale key describing the backend profile support.
+ */
+const apolloInputProfilesKey = computed(() => {
+  switch (gamepadDriverSelection.value) {
+    case 'all':
+      return 'config.apollo_input_profiles_all'
+    case 'apollohid':
+      return 'config.apollo_input_profiles_apollohid'
+    case 'virtualhid':
+      return 'config.apollo_input_profiles_virtualhid'
+    case 'vigembus':
+      return 'config.apollo_input_profiles_vigembus'
+    case 'none':
+      return 'config.apollo_input_profiles_none'
+    default:
+      return 'config.apollo_input_profiles_value'
+  }
+})
+
+/**
  * @brief Add an empty keybinding row.
  */
 function addKeybinding() {
@@ -173,7 +232,7 @@ watch(
         <option v-if="platform === 'windows'" value="apollohid">{{ $t('config.gamepad_driver_apollohid') }}</option>
         <option value="none">{{ $t('config.gamepad_driver_none') }}</option>
       </select>
-      <div class="form-text">{{ $t(platform === 'macos' ? 'config.gamepad_driver_macos_desc' : 'config.gamepad_driver_desc') }}</div>
+      <div class="form-text">{{ $t(gamepadDriverDescriptionKey) }}</div>
     </div>
 
     <!-- ApolloInput Nova integration status -->
@@ -184,7 +243,7 @@ watch(
             <cpu :size="16" class="icon"></cpu>
             {{ $t('config.apollo_input_title') }}
           </h6>
-          <p class="apollo-input-status-desc mb-0">{{ $t('config.apollo_input_desc') }}</p>
+          <p class="apollo-input-status-desc mb-0">{{ $t(apolloInputDescriptionKey) }}</p>
         </div>
         <span class="badge badge-primary flex-shrink-0">{{ $t('config.apollo_input_status_integrated') }}</span>
       </div>
@@ -201,7 +260,7 @@ watch(
         </div>
         <div class="apollo-input-status-profiles">
           <div class="apollo-input-status-label">{{ $t('config.apollo_input_profiles') }}</div>
-          <div class="apollo-input-status-value">{{ $t('config.apollo_input_profiles_value') }}</div>
+          <div class="apollo-input-status-value">{{ $t(apolloInputProfilesKey) }}</div>
         </div>
       </div>
     </div>

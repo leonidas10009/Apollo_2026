@@ -70,7 +70,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, player LEDs; up to 8 independent pads. DS5 touchpad/IMU/battery use compatibility offsets, not the native layout. Xbox profiles are HID, **not XInput** | Apollo HID driver 0.1.0.6+ (protocol 2) |
+| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, player LEDs; up to 8 independent pads. DS5 touchpad/IMU/battery use compatibility offsets, not the native layout. Xbox profiles are HID, **not XInput** | Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.4 validated |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -82,8 +82,9 @@ lets the driver choose the lowest free slot. DS4 uses the 64-byte PlayStation
 layout; DS5 uses a DS4-style compatibility layout, not the native DualSense
 layout. Xbox, Switch and Steam use compatibility HID descriptors. Xbox profiles
 are **HID, not XUSB/XInput**; games that require XInput need ViGEmBus. The
-backend is selected explicitly with `BackendKind::apollo_hid`; `automatic` keeps
-ViGEmBus as the Windows default while it is built.
+backend is selected explicitly with `BackendKind::apollo_hid`; the Apollo host
+selects it when `gamepad_driver = apollohid`. `automatic` keeps ViGEmBus as the
+Windows default fallback.
 
 ViGEmBus is end-of-life and does not expose Xbox One/Series, Xbox Elite,
 DualSense, DualSense Edge, Switch Pro or Steam profiles. `create_compatible()`
@@ -321,7 +322,8 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
    HID descriptors; bit-exact vendor descriptors and Steam validation are
    pending.
 4. Apollo HID output reports are polled; an asynchronous read is not implemented.
-5. The Apollo host does not select `ApolloHidBackend` yet; integration is pending.
+5. The Apollo host selects `ApolloHidBackend` with `gamepad_driver = apollohid`;
+   game, Steam and broader hardware validation remain pending.
 6. Steam dual touchpads are collapsed into one logical touchpad.
 7. Switch 2 and Joy-Con 2 protocols are not modeled.
 8. No macOS backend in `apollo-input`.
@@ -359,7 +361,7 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
       with `find_package(apollo-input)` links correctly.
 - [x] Driver version probe rejects 0.1.0.5 without opening a control handle.
 - [x] Profile registry and report encoders for all built-in profiles.
-- [ ] Apollo HID multi-pad test on hardware after installing driver 0.1.0.6.
+- [ ] Apollo HID multi-pad test on hardware after installing driver 0.1.5.4.
 - [ ] Validate DS5/Edge, Xbox, Switch Pro and Steam compatibility descriptors.
 - [ ] Apollo host integration hardware test with `gamepad_driver = apollohid`.
 - [ ] Linux uinput test on real hardware (`evtest`, `jstest`, SDL3 testcontroller).

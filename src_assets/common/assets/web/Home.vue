@@ -508,6 +508,13 @@
           return this.buildVigembusNotice(vigembusUsable);
         }
 
+        // Apollo HID is a free backend and does not use the paid Virtual HID
+        // Broker for gamepads. Keyboard/mouse fall back to SendInput without a
+        // license, so do not show the paid-driver warning for this selection.
+        if (this.gamepadDriver === 'apollohid') {
+          return null;
+        }
+
         if (this.virtualhid.installed) {
           return this.buildInstalledVirtualhidNotice(vigembusUsable);
         }

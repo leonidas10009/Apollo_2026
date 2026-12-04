@@ -29,7 +29,7 @@ The library does **not** contain Apollo headers, configuration or protocol code.
 - Version: **0.3.0** (ApolloInput Nova).
 - License: **MIT**.
 - Location: `libs/apollo-input`.
-- Windows backend: **Apollo HID** (native UMDF2 + VHF, generic + DualShock 4,
+- Windows backend: **Apollo HID** (native UMDF2 + VHF, all built-in profiles,
   one client handle per device) and **ViGEmBus** (Xbox 360 and DualShock 4, with
   compatibility fallback for the other profiles).
 - Linux backend: **uinput** (all built-in profiles, profile-aware USB identity).
@@ -38,9 +38,11 @@ The library does **not** contain Apollo headers, configuration or protocol code.
 - Includes a Windows diagnostic tester; the standalone repository also ships a
   browser-based visual tester.
 - Host build integration: the library is linked into Apollo's Windows build.
-  `gamepad_driver = apollohid` selects Apollo HID explicitly; the 0.2.0
-  precision path remains in the existing Sunshine input adapter. The library
-  also remains available for standalone `add_subdirectory` or `find_package` use.
+  `gamepad_driver = apollohid` selects Apollo HID explicitly; the precision and
+  deadzone path remains in the existing Sunshine input adapter. The Web UI
+  describes the selected backend dynamically in all 22 supported locales. The
+  library also remains available for standalone `add_subdirectory` or
+  `find_package` use.
 
 ## Architecture
 
@@ -58,7 +60,7 @@ apollo-input
 │   ├── Feedback: rumble, LEDs, adaptive triggers
 │   └── Backend/Device interfaces and factories
 ├── Windows backends
-│   ├── Apollo HID: generic + DualShock 4 over UMDF2 + VHF
+│   ├── Apollo HID: all built-in profiles over UMDF2 + VHF
 │   └── ViGEmBus: Xbox 360 + DualShock 4, with create_compatible() fallback
 ├── Linux backend
 │   └── uinput: all built-in profiles with profile-specific USB identity
@@ -127,7 +129,7 @@ motion, paddles and misc buttons reported by the client.
 
 | Backend | Platform | Profiles | IMU | Touchpad | Feedback | Notes |
 |---|---|---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4 native; DS5 compatibility offsets | DS4 native; DS5 compatibility offsets | DS4/DS5 rumble + lightbar; Xbox rumble; player LEDs | Requires Apollo HID driver 0.1.0.6+ (protocol 2). Xbox profiles are HID, not XInput |
+| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4 native; DS5 compatibility offsets | DS4 native; DS5 compatibility offsets | DS4/DS5 rumble + lightbar; Xbox rumble; player LEDs | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.4 validated. Xbox profiles are HID, not XInput |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; others via `create_compatible()` | DS4 | DS4 | Rumble, DS4 lightbar | Requires the ViGEmBus driver |
 | uinput | Linux | All built-in profiles | No | No | Not implemented | Requires `/dev/uinput` access |
 | null | All | All | No | No | No | Does nothing; useful for tests |
@@ -244,7 +246,7 @@ Limitations:
 - Adaptive triggers require a HID-capable backend.
 - Access to `/dev/uinput` is required (udev rule or `input` group).
 - The backend is implemented but has **not been validated on a Linux host** in this
-  session; the validated backend is ViGEmBus on Windows.
+  session; the validated Windows backends include Apollo HID and ViGEmBus.
 
 For full HID profiles and IMU on Linux, a future **UHID** backend is the correct
 path. UHID accepts a HID report descriptor and can expose DualSense/Switch Pro

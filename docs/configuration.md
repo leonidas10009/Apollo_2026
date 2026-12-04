@@ -552,7 +552,7 @@ paired-client state, so non-administrators must not be able to read or write it.
     <tr>
         <td rowspan="5">Choices</td>
         <td>all</td>
-        <td>Windows only: prefer Virtual HID Broker when it is available and licensed, with ViGEmBus as a limited fallback.</td>
+        <td>Windows only: prefer Virtual HID Broker when it is available and licensed, with ViGEmBus as a limited fallback. The Web UI labels this option “Virtual HID Broker / ViGEmBus (automatic)”.</td>
     </tr>
     <tr>
         <td>virtualhid</td>
@@ -568,7 +568,7 @@ paired-client state, so non-administrators must not be able to read or write it.
     </tr>
     <tr>
         <td>apollohid</td>
-        <td>Windows only. Use the installed Apollo HID UMDF2 + VHF driver. Requires Apollo HID 0.1.0.6 or newer. Xbox profiles are HID and do not provide XInput; select ViGEmBus when XInput compatibility is required.</td>
+        <td>Windows only. Use the installed Apollo HID UMDF2 + VHF driver. Requires Apollo HID 0.1.0.6 or newer (0.1.5.4 validated). Xbox profiles are HID and do not provide XInput; select ViGEmBus when XInput compatibility is required. The Web UI describes this backend and its profile support dynamically in all supported languages.</td>
     </tr>
 </table>
 

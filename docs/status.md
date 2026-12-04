@@ -37,6 +37,14 @@ installer are unsigned.
 the private sibling checkout used to build this release. The UMDF2 driver
 package is not included; install Apollo HID 0.1.0.6 or newer separately.
 
+> **Unreleased Web UI/Input (2026-12-04):** this machine runs
+> `gamepad_driver = apollohid`. The Web UI now shows backend-specific
+> descriptions and profile summaries for every backend choice in all 22
+> supported locales, presents Apollo HID as the free backend, and suppresses
+> Virtual HID Broker paid-driver notices when Apollo HID is selected. The
+> deployed bundle is `index-B9IE1PuG.js`; the Web suite is **19 files / 264
+> tests**. These changes are not part of the tagged 1.0.4 assets.
+
 ## Verification for 1.0.4
 
 | Area | Result |
@@ -44,7 +52,7 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 | Windows native build | Passed locally with MSYS2 UCRT64 / GCC 16.2 / Ninja / Release; Apollo HID linked |
 | Web UI production build | Vite production build passed locally on 2026-12-03 |
 | Host CTest | Passed locally: **967 tests / 953 pass / 14 skipped / 0 failed** |
-| Web suite | **19 files / 263 tests pass** |
+| Web suite | **19 files / 264 tests pass** |
 | Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment | 1.0.4 portable package deployed with backup; `ApolloService` RUNNING, `apollo.exe` PID serving ports `47984/47989/47990/48010`, Web UI returns 401 for unauthenticated requests |
@@ -57,9 +65,13 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 ## Current controller backend state
 
 - `gamepad_driver = apollohid` is a Windows-only explicit backend. It is not
-  included in the existing `all` policy.
+  included in the existing `all` policy. On this machine it is configured in
+  `sunshine.conf` and the deployed service uses it.
 - Host routing supports device lifecycle, buttons, axes, triggers, configured
   deadzones, touchpad, IMU, supported rumble and LED feedback.
+- The Web UI describes the selected backend dynamically, including profile
+  support, in all 22 locales. Apollo HID is presented as the free backend and
+  Virtual HID Broker paid notices are suppressed for it.
 - Apollo HID profiles are HID devices, not XInput controllers. Use ViGEmBus if
   XInput compatibility is required.
 - Battery updates and adaptive-trigger feedback are not forwarded by the host
@@ -257,7 +269,7 @@ native:** PS5 and Xbox use compatibility layouts, and Xbox profiles do not
 expose XInput. See [apollo-input.md](apollo-input.md) and the controller
 compatibility study in [controller-compatibility.md](controller-compatibility.md).
 
-The Apollo streaming host has the 0.2.0 precision patch applied:
+The Apollo streaming host has the ApolloInput precision patch applied:
 
 - `gamepad_stick_deadzone` and `gamepad_trigger_deadzone`;
 - radial stick filtering and exact center snap;
@@ -267,10 +279,11 @@ The Apollo streaming host has the 0.2.0 precision patch applied:
 
 On Windows, Apollo now links `apollo::input` and exposes Apollo HID as the
 explicit `gamepad_driver = apollohid` option. The host handles per-slot device
-lifecycle, input state, touch, motion and feedback. The existing `all` policy
-still selects only Virtual HID Broker and ViGEmBus. Host-level hardware
-verification remains outstanding; Xbox profiles remain HID and do not expose
-XInput.
+lifecycle, input state, touch, motion and feedback. The `all` policy still
+selects only Virtual HID Broker and ViGEmBus; Apollo HID remains an explicit
+choice. On this machine the service is running with Apollo HID selected. Game,
+Steam and hardware verification remain outstanding; Xbox profiles remain HID
+and do not expose XInput.
 
 ## Known limitations and open work
 
@@ -279,13 +292,13 @@ XInput.
 | High | Real pairing/streaming with Artemis | Firewall/Private network, credentials, PIN/OTP, video/audio/input, close session |
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
 | High | NSIS installer on a clean machine | Install, upgrade, uninstall, SudoVDA |
-| Medium | Virtual HID Broker license | Needed for DualSense/Switch Pro/adaptive triggers/IMU on Windows |
+| Medium | Virtual HID Broker license | Only needed when that backend is selected; Apollo HID covers extended profiles for free |
 | Medium | Code signing | `.exe` and installer are unsigned |
 | Medium | End-to-end power actions from Artemis | Test `/servercmd` with a paired device and `server_cmd`; verify shutdown, restart and cancel |
 | Medium | Apollo HID host hardware validation | Verify buttons, axes, feedback, touch/motion and clean disconnect with the installed driver; currently not covered by host CTest |
 | High | Native DualSense (PS5) profile | Current DS5 is a compatibility HID: DS4 offsets, no BT `0x31`, approximate adaptive triggers. See `apollo HID/docs/AUDIT-2026-11-29.md` |
 | Medium | Xbox XInput through Apollo HID | Xbox profiles are HID, not XUSB/XInput (`XInputGetState` = 1167). Keep ViGEmBus or build an XUSB companion |
-| Medium | Driver source control and CI | `apollo HID` has no Git, no CI and an open development ACL; see the audit |
+| Medium | Driver source control and CI | `apollo HID` has its own Git repository and CI workflows; production ACL, signing and hardware cleanup remain open |
 | Medium | Native CI + release automation | Native Windows CTest runs on `main`/manual dispatch; signed release automation is still manual |
 | Low | macOS `vt_software` | Not tested on macOS hardware |
 | Low | UHID backend / SDL3 test backend | Planned in `apollo-input` |

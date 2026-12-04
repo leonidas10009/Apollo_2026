@@ -133,6 +133,7 @@ describe('ApolloInput Nova status panel', () => {
     expect(wrapper.get('.apollo-input-status').text()).toContain('config.apollo_input_backend_disabled')
     wrapper.unmount()
   })
+
 })
 
 describe('network configuration', () => {
@@ -273,5 +274,35 @@ describe('gamepad input configuration', () => {
       'auto', 'x360', 'ds4',
     ])
     expect(wrapper.get('#gamepad').element.value).toBe('auto')
+  })
+
+  it('shows a backend-specific description for each Windows selection', async () => {
+    const wrapper = mountInputs('windows', 'virtualhid')
+    const description = () => wrapper.get('#gamepad_driver').element.parentElement.querySelector('.form-text').textContent
+    const apolloDescription = () => wrapper.get('.apollo-input-status-desc').text()
+    const profiles = () => wrapper.get('.apollo-input-status-profiles .apollo-input-status-value').text()
+
+    expect(description()).toContain('config.gamepad_driver_virtualhid_desc')
+    expect(apolloDescription()).toBe('config.apollo_input_desc')
+    expect(profiles()).toBe('config.apollo_input_profiles_virtualhid')
+
+    await wrapper.get('#gamepad_driver').setValue('all')
+    expect(description()).toContain('config.gamepad_driver_all_desc')
+    expect(profiles()).toBe('config.apollo_input_profiles_all')
+
+    await wrapper.get('#gamepad_driver').setValue('apollohid')
+    expect(description()).toContain('config.gamepad_driver_apollohid_desc')
+    expect(apolloDescription()).toBe('config.apollo_input_desc_active')
+    expect(profiles()).toBe('config.apollo_input_profiles_apollohid')
+
+    await wrapper.get('#gamepad_driver').setValue('vigembus')
+    expect(description()).toContain('config.gamepad_driver_vigembus_desc')
+    expect(profiles()).toBe('config.apollo_input_profiles_vigembus')
+
+    await wrapper.get('#gamepad_driver').setValue('none')
+    expect(description()).toContain('config.gamepad_driver_none_desc')
+    expect(profiles()).toBe('config.apollo_input_profiles_none')
+
+    wrapper.unmount()
   })
 })
