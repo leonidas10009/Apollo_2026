@@ -31,6 +31,10 @@ extern "C" {
 #include "src/platform/virtualhid_input.h"
 #include "src/utility.h"
 
+#ifdef _WIN32
+  #include "src/platform/windows/input.h"
+#endif
+
 namespace {
   /**
    * @brief Permissions granted to fake clients in input tests.
@@ -158,6 +162,14 @@ namespace {
     config::input_t original_input_;  ///< Input configuration restored after each test.
   };
 }  // namespace
+
+#ifdef _WIN32
+TEST(InputAxisConversionTest, ConvertsXInputYToHidAxis) {
+  EXPECT_EQ(platf::xinput_to_hid_y(0), 0);
+  EXPECT_EQ(platf::xinput_to_hid_y(32767), -32767);
+  EXPECT_EQ(platf::xinput_to_hid_y(-32768), 32767);
+}
+#endif
 
 TEST(InputPacketValidationTest, RejectsEveryBufferShorterThanTheHeader) {
   for (std::size_t actual_size = 0; actual_size < sizeof(NV_INPUT_HEADER); ++actual_size) {

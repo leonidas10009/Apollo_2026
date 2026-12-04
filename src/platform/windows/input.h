@@ -18,6 +18,21 @@
 // local includes
 #include "src/platform/common.h"
 
+namespace platf {
+  /**
+   * @brief Convert an XInput Y axis to the ApolloInput HID axis convention.
+   *
+   * Sunshine/Moonlight sends sticks in XInput convention (positive Y is up).
+   * ApolloInput uses the native HID convention (positive Y is down). The
+   * conversion saturates INT16_MIN to INT16_MAX so the negation cannot
+   * overflow.
+   *
+   * @param value XInput Y axis.
+   * @return Negated Y axis in HID convention.
+   */
+  std::int16_t xinput_to_hid_y(std::int16_t value);
+}  // namespace platf
+
 namespace platf::vigem {
   /**
    * @brief Scale an 8-bit rumble amplitude to the established 16-bit range.

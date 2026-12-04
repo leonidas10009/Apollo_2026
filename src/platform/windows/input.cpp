@@ -550,6 +550,24 @@ namespace platf {
   };
 
   /**
+   * @brief Convert an XInput Y axis to the ApolloInput HID axis convention.
+   *
+   * Sunshine/Moonlight sends sticks in XInput convention (positive Y is up).
+   * ApolloInput stores the native HID convention (positive Y is down), and its
+   * DS4/DS5 encoders write the value directly. Negating here keeps the virtual
+   * DualSense aligned with the physical controller and with SDL/emulators.
+   *
+   * @param value XInput Y axis.
+   * @return Negated Y axis, saturated at INT16_MAX for INT16_MIN.
+   */
+  std::int16_t xinput_to_hid_y(const std::int16_t value) {
+    if (value == std::numeric_limits<std::int16_t>::min()) {
+      return std::numeric_limits<std::int16_t>::max();
+    }
+    return static_cast<std::int16_t>(-value);
+  }
+
+  /**
    * @brief Translate Sunshine button flags into the portable ApolloInput mask.
    * @param state Sunshine gamepad report.
    * @return ApolloInput button and paddle bits.
@@ -584,9 +602,9 @@ namespace platf {
     result.left_trigger = state.lt;
     result.right_trigger = state.rt;
     result.left_x = state.lsX;
-    result.left_y = state.lsY;
+    result.left_y = xinput_to_hid_y(state.lsY);
     result.right_x = state.rsX;
-    result.right_y = state.rsY;
+    result.right_y = xinput_to_hid_y(state.rsY);
     return result;
   }
 
