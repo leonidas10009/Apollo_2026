@@ -27,7 +27,13 @@
 Both packages are produced by CPack. The installer and portable ZIP include
 `LICENSE`, `NOTICE`, `CREDITS.md`, the Apollo HID MIT notice, web assets, the
 SudoVDA package, setup scripts, tools, `version` and `zlib1.dll`. Binaries and
-installer are unsigned. The host binary statically links Apollo HID client/core code from
+installer are unsigned.
+
+> **Local hotfix (2026-12-04):** `main` also contains `fe7579c7`
+> (`fix(input): invert Y axes for Apollo HID gamepads`). The live 1.0.4
+> installation has this binary deployed, but the tag `v1.0.4` and its published
+> assets do not include it. A 1.0.5 release is pending validation of the
+> emulator/game stick direction. The host binary statically links Apollo HID client/core code from
 the private sibling checkout used to build this release. The UMDF2 driver
 package is not included; install Apollo HID 0.1.0.6 or newer separately.
 
@@ -42,6 +48,7 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 | Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment | 1.0.4 portable package deployed with backup; `ApolloService` RUNNING, `apollo.exe` PID serving ports `47984/47989/47990/48010`, Web UI returns 401 for unauthenticated requests |
+| Local Y-axis hotfix | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**; backup `apollo.exe.bak-before-y-axis-fix-20261204-011847`; deployed SHA-256 `7E4BC5193AAA90CFC19BF5960DAA9CCE936A7D4A4A03E05E70DE4E6B45CEA4EE` |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -59,6 +66,30 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
   adapter. Driver and host hardware validation remain open.
 
 ## Previously verified host state
+### 2026-12-04 — Apollo HID Y-axis hotfix (local, unreleased)
+
+- **Symptom:** in the emulator, the left stick was inverted on the forward/back
+  axis while the rest of the virtual DualSense worked. The right stick had the
+  same inversion.
+- **Root cause:** Sunshine/Moonlight sends sticks in XInput convention (positive
+  Y is up). `apollo::input::GamepadState` stores the native HID convention
+  (positive Y is down). `apollo_gamepad_state()` copied `lsY`/`rsY` directly, so
+  the Apollo HID DS4/DS5 encoders received an inverted Y. The `virtualhid`
+  backend already inverted during encoding and was not affected.
+- **Fix:** `src/platform/windows/input.cpp` now converts both Y axes with
+  `xinput_to_hid_y()`, saturating `INT16_MIN` to `INT16_MAX` to avoid overflow.
+  The helper is documented in `src/platform/windows/input.h`.
+- **Regression test:** `InputAxisConversionTest.ConvertsXInputYToHidAxis` covers
+  neutral, positive and INT16_MIN values.
+- **Verification:** full CTest **968 tests / 954 pass / 14 skipped / 0 failed**.
+- **Deployment:** controlled service restart on 2026-12-04; previous binary
+  preserved as `apollo.exe.bak-before-y-axis-fix-20261204-011847`; service
+  RUNNING and ports `47984/47989/47990/48010` listening. The live binary reports
+  `1.0.4-dirty` (`7E4B...A4EE`) and includes the fix even though the published
+  `v1.0.4` assets do not.
+- **Pending:** reconnect the client and confirm the emulator/game direction; if
+  correct, cut a 1.0.5 release with this commit and update the artifact hashes.
+
 ### 2026-12-03 — 1.0.4 updater verification fix (released)
 
 - **Root cause:** `updates.cpp` hashed the portable ZIP with

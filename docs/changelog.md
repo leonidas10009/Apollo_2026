@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Input
+
+- Fixed inverted Y axes on Apollo HID virtual gamepads. Sunshine/Moonlight sends
+  XInput convention (positive Y is up) while ApolloInput uses the native HID
+  convention (positive Y is down); both left and right Y axes are now converted
+  and saturated correctly.
+- Added `InputAxisConversionTest.ConvertsXInputYToHidAxis`.
+
 ## Apollo 2026 1.0.4 — 2026-12-04
 
 Hotfix release for the assisted Windows updater.
