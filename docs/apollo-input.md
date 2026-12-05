@@ -26,7 +26,7 @@ The library does **not** contain Apollo headers, configuration or protocol code.
 
 ## Current status
 
-- Version: **0.3.0** (ApolloInput Nova).
+- Version: **0.3.2** (ApolloInput Nova).
 - License: **MIT**.
 - Location: `libs/apollo-input`.
 - Windows backend: **Apollo HID** (native UMDF2 + VHF, all built-in profiles,
@@ -122,6 +122,14 @@ case-insensitive.
 falls back to DualShock 4 and then to Xbox 360. The returned device reports the
 profile it actually emulates through `DeviceInfo::profile`.
 
+`Backend::create_with_identity()` and
+`Backend::create_compatible_with_identity()` accept a durable key (for example
+`pad/dualsense/0`). The Apollo HID backend derives a stable `APLH-` serial from
+it, so the Windows instance, container and pairing MAC survive reconnects and
+restarts. The key identifies the logical controller, not a physical device; a
+profile change intentionally gets a new identity. The host wires this in
+`alloc_gamepad()` with `pad/<profile>/<globalIndex>`.
+
 `recommended_profile()` chooses a profile from the controller family, touchpad,
 motion, paddles and misc buttons reported by the client.
 
@@ -129,7 +137,7 @@ motion, paddles and misc buttons reported by the client.
 
 | Backend | Platform | Profiles | IMU | Touchpad | Feedback | Notes |
 |---|---|---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4 native; DS5 compatibility offsets | DS4 native; DS5 compatibility offsets | DS4/DS5 rumble + lightbar; Xbox rumble; player LEDs | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.4 validated. Xbox profiles are HID, not XInput |
+| Apollo HID | Windows | All built-in profiles; Xbox/Switch/Steam use compatibility HID descriptors | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.4 validated. Xbox profiles are HID, not XInput |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; others via `create_compatible()` | DS4 | DS4 | Rumble, DS4 lightbar | Requires the ViGEmBus driver |
 | uinput | Linux | All built-in profiles | No | No | Not implemented | Requires `/dev/uinput` access |
 | null | All | All | No | No | No | Does nothing; useful for tests |
@@ -141,32 +149,35 @@ The Apollo HID backend uses the project's own UMDF2 + VHF driver. It supports:
 - **generic**: 8 buttons, D-pad, four axes and two triggers.
 - **DualShock 4**: full USB report 0x01 with touchpad, gyroscope, accelerometer,
   battery, rumble and lightbar.
-- **DualSense/Edge, Xbox One/Series/Elite, Switch Pro and Steam Controller/Deck**:
-  compatibility HID descriptors with common buttons/sticks/triggers, rumble,
-  touchpad/IMU where applicable and paddles. These are **not bit-exact vendor
-  descriptors** and need hardware/Steam validation. Xbox profiles are HID, not
-  XUSB/XInput.
+- **DualSense/Edge**: native USB input report `0x01` (64 B), the 273-byte real
+  descriptor, native output `0x02`, Bluetooth `0x31` encode/decode, feature
+  reports `0x05/0x09/0x20/0x22`, rumble, lightbar, player LEDs and raw
+  adaptive-trigger blocks. Edge maps Fn/paddles.
+- **Xbox One/Series/Elite, Switch Pro and Steam Controller/Deck**: compatibility
+  HID descriptors with common buttons/sticks/triggers, rumble, touchpad/IMU
+  where applicable and paddles. These are **not bit-exact vendor descriptors**
+  and need hardware/Steam validation. Xbox profiles are HID, not XUSB/XInput.
 - Up to **8 independent controllers**. Each device owns its own client handle,
   so the driver isolates controllers per file object and closing one device does
   not remove another.
 - Slots are scoped to the handle; `AUTO_SLOT` asks the driver for the lowest
   free slot.
 
-> **Verified 2026-11-29:** the PS5 profile enumerates as `054C:0CE6`, produces
-> 64-byte HID reports and appears in DirectInput, but uses DS4 offsets rather
-> than the native DualSense layout (touchpad, IMU, battery, triggers and
-> adaptive triggers are not native). Xbox One/Series produce 17-byte HID
-> reports and work in DirectInput, but **XInput does not see them**
-> (`XInputGetState` = 1167); use ViGEmBus for XInput. The DS4 touchpad encoding
-> is shifted one byte from the public layout. See
-> `apollo HID/docs/AUDIT-2026-11-29.md`.
+> **Verified 2026-12-04:** the native PS5 profile enumerates as `054C:0CE6`,
+> produces 64-byte HID reports, the 273-byte descriptor, output `0x02` and
+> feature reports. The host bridge keeps raw adaptive-trigger blocks, forwards
+> the `0x05` off effect and forwards zero-motor rumble stops. Artemis PC applies
+> them through SDL; Artemis TV 1.0.6 adds an experimental Bluetooth output route.
+> Xbox One/Series still produce 17-byte HID reports and work in DirectInput, but
+> **XInput does not see them** (`XInputGetState` = 1167); use ViGEmBus for XInput.
 
-Reference for a future native DualSense implementation:
+Reference used for the native DualSense layout:
 [DualSenseClient](https://github.com/DualSenseClient/DualSenseClient)
-(C#/.NET, GPL-3.0). It documents the 64-byte USB and 78-byte Bluetooth input
-reports, the 47-byte output payload, adaptive-trigger effect blocks and the
-Bluetooth CRC seeds. Use it as a specification; direct code reuse has GPL
-implications for the MIT `apollo HID` driver.
+(C#/.NET, GPL-3.0) and Linux `hid-playstation`. They document the 64-byte USB
+and 78-byte Bluetooth input reports, the 47-byte output payload,
+adaptive-trigger effect blocks and the Bluetooth CRC seeds. The implementation
+was written from the public layouts; direct GPL code reuse would affect the MIT
+`apollo HID` driver.
 
 Select it explicitly:
 
@@ -202,7 +213,7 @@ ViGEmBus driver. It supports:
 
 ViGEmBus is **end-of-life** (last release 1.22.0, 2023) but remains signed and
 works on Windows 10/11. It does not expose Xbox One/Series, DualSense or Switch Pro
-profiles, and it does not implement adaptive triggers. ApolloInput Nova 0.3.0
+profiles, and it does not implement adaptive triggers. ApolloInput Nova 0.3.2
 reports accurate capabilities for the profile it actually emulates and falls back
 through `create_compatible()` instead of failing the virtual pad creation.
 
@@ -340,7 +351,7 @@ The recommended path is:
 | 5 | SDL3 test/preview backend | Planned |
 | 6 | Linux UHID (DualSense/Switch Pro/IMU) | Planned |
 | 7 | macOS IOHID/DriverKit | Future project |
-| 8 | Adaptive triggers and full feedback parity | Future project |
+| 8 | Adaptive triggers and full feedback parity | **Partial (0.3.2):** DS4/DS5 raw blocks, off effect and rumble stops through the host; stable Apollo identity wired in the host; Android TV BT experimental; game/hardware validation pending |
 
 ## Build
 
@@ -427,7 +438,7 @@ controller to a virtual one, forwards rumble and runs a visible self-test.
 
 The library and the host patch are separate deliverables:
 
-- `libs/apollo-input` contains the 0.3.0 library and its tester.
+- `libs/apollo-input` contains the 0.3.2 library and its tester.
 - `apollo-streaming-precision-0.2.0.patch` adds the precision path to the Apollo
   host (`src/config.cpp`, `src/input.cpp`,
   `src/platform/virtualhid_input.cpp`, `src/platform/windows/input.cpp`).

@@ -9,6 +9,17 @@
   convention (positive Y is down); both left and right Y axes are now converted
   and saturated correctly.
 - Added `InputAxisConversionTest.ConvertsXInputYToHidAxis`.
+- **DualSense adaptive-trigger feedback:** the Apollo HID backend now keeps the
+  raw 11-byte left/right trigger blocks and the valid mask, forwards the
+  `0x05` off effect and sends them through `set_adaptive_triggers`. Zero-motor
+  rumble reports are forwarded as explicit stops. ApolloInput Nova is now
+  `0.3.2`.
+- **Stable Apollo HID identity:** ApolloInput 0.3.2 adds
+  `create_with_identity()` and `create_compatible_with_identity()`. The host
+  passes `pad/<profile>/<globalIndex>` from `alloc_gamepad()`, so the Windows
+  instance, container and pairing MAC survive reconnects and restarts instead
+  of rotating with the process ID. Regression tests cover identity propagation
+  through profile fallback.
 
 ### Web UI
 
@@ -17,7 +28,7 @@
   with the selected backend: automatic Virtual HID Broker/ViGEmBus, Apollo HID,
   Virtual HID Broker, ViGEmBus or None.
 - The input status panel reports Apollo HID as active and shows ApolloInput Nova
-  0.3.0.
+  0.3.2.
 - Virtual HID Broker paid-driver notices are suppressed when
   `gamepad_driver = apollohid`.
 - Removed stale translations that claimed DualSense, Switch Pro and Xbox Series

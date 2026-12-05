@@ -1,8 +1,17 @@
 # Apollo 2026 — current status
 
-> Last updated: **2026-12-04**.
+> Last updated: **2026-12-05**.
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
+>
+> **Current machine state (2026-12-05):** `ApolloService` is **Disabled/Stopped**;
+> no Apollo HID driver is installed (`ROOT\SYSTEM\0002` absent); the live
+> `apollo.exe` is `1.0.4-dirty` with SHA-256
+> `CE8B83E550E0F6A5A1E0CBCFEC45D2D5087027A4E472580A83C3B3E983C312E6`, not the
+> previously documented `7E4BC519...`. A verified copy of the live binary is in
+> `deploy-backups\manual-2026-12-05\apollo.exe`. The host now uses
+> **ApolloInput Nova 0.3.2** with stable Apollo HID identities, but the driver
+> runtime path is not validated until the environment is restored.
 
 ## Release
 
@@ -29,21 +38,29 @@ Both packages are produced by CPack. The installer and portable ZIP include
 SudoVDA package, setup scripts, tools, `version` and `zlib1.dll`. Binaries and
 installer are unsigned.
 
-> **Local hotfix (2026-12-04):** `main` also contains `fe7579c7`
-> (`fix(input): invert Y axes for Apollo HID gamepads`). The live 1.0.4
-> installation has this binary deployed, but the tag `v1.0.4` and its published
-> assets do not include it. A 1.0.5 release is pending validation of the
-> emulator/game stick direction. The host binary statically links Apollo HID client/core code from
-the private sibling checkout used to build this release. The UMDF2 driver
-package is not included; install Apollo HID 0.1.0.6 or newer separately.
+> **Local hotfix (2026-12-04/05):** `main` contains `fe7579c7`
+> (`fix(input): invert Y axes for Apollo HID gamepads`). The live binary reports
+> `1.0.4-dirty` and SHA-256 `CE8B83E5...C312E6`; the tag `v1.0.4` and its
+> published assets do not include the hotfix. The hash previously recorded
+> (`7E4BC519...A4EE`) belongs to `apollo.exe.bak-before-vhid-warning-20261204`,
+> not to the live binary. `apollo.exe.bak-before-y-axis-fix-20261204-011847` is
+> truncated at 108.774.420 B and must not be used for rollback. A verified copy
+> of the live binary is in `deploy-backups\manual-2026-12-05\apollo.exe`
+> (238.748.978 B, same SHA-256). A 1.0.5 release is pending validation of the
+> emulator/game stick direction. The host binary statically links Apollo HID
+> client/core code from the private sibling checkout used to build this release.
+> The UMDF2 driver package is not included; install Apollo HID 0.1.5.5 or newer
+> separately.
 
-> **Unreleased Web UI/Input (2026-12-04):** this machine runs
-> `gamepad_driver = apollohid`. The Web UI now shows backend-specific
-> descriptions and profile summaries for every backend choice in all 22
-> supported locales, presents Apollo HID as the free backend, and suppresses
-> Virtual HID Broker paid-driver notices when Apollo HID is selected. The
-> deployed bundle is `index-B9IE1PuG.js`; the Web suite is **19 files / 264
-> tests**. These changes are not part of the tagged 1.0.4 assets.
+> **Unreleased Web UI/Input (2026-12-04):** this machine is configured with
+> `gamepad_driver = apollohid`, but at 2026-12-05 `ApolloService` is
+> Disabled/Stopped and no Apollo HID driver is installed, so the path is not
+> operational. The Web UI now shows backend-specific descriptions and profile
+> summaries for every backend choice in all 22 supported locales, presents
+> Apollo HID as the free backend, and suppresses Virtual HID Broker paid-driver
+> notices when Apollo HID is selected. The deployed bundle is
+> `index-B9IE1PuG.js`; the Web suite is **19 files / 264 tests**. These changes
+> are not part of the tagged 1.0.4 assets.
 
 ## Verification for 1.0.4
 
@@ -55,8 +72,9 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 | Web suite | **19 files / 264 tests pass** |
 | Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
-| Local deployment | 1.0.4 portable package deployed with backup; `ApolloService` RUNNING, `apollo.exe` PID serving ports `47984/47989/47990/48010`, Web UI returns 401 for unauthenticated requests |
-| Local Y-axis hotfix | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**; backup `apollo.exe.bak-before-y-axis-fix-20261204-011847`; deployed SHA-256 `7E4BC5193AAA90CFC19BF5960DAA9CCE936A7D4A4A03E05E70DE4E6B45CEA4EE` |
+| Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. **Not current:** the service is Disabled/Stopped and the driver is absent at 2026-12-05 |
+| Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The live binary is `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; a verified copy exists in `deploy-backups\manual-2026-12-05` |
+| Current state (2026-12-05) | `ApolloService` Disabled/Stopped; no Apollo HID driver. Host rebuilt with ApolloInput 0.3.2 and `create_with_identity`: `test_sunshine` CTest **1/1 passed**, ApolloInput core tests **2/2 passed**. The new `apollo.exe` was built but **not deployed**; runtime validation pending |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -66,16 +84,24 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 
 - `gamepad_driver = apollohid` is a Windows-only explicit backend. It is not
   included in the existing `all` policy. On this machine it is configured in
-  `sunshine.conf` and the deployed service uses it.
+  `sunshine.conf`, but at 2026-12-05 the service is Disabled/Stopped and the
+  driver is absent, so the backend is not operational.
+- ApolloInput Nova **0.3.2** adds `create_with_identity()` and
+  `create_compatible_with_identity()`. The host calls the latter from
+  `alloc_gamepad()` with `pad/<profile>/<globalIndex>`, so the Apollo HID
+  instance, container and pairing MAC are stable across sessions instead of
+  depending on the process ID.
 - Host routing supports device lifecycle, buttons, axes, triggers, configured
-  deadzones, touchpad, IMU, supported rumble and LED feedback.
+  deadzones, touchpad, IMU, rumble (including stops), LED and raw
+  adaptive-trigger feedback.
 - The Web UI describes the selected backend dynamically, including profile
   support, in all 22 locales. Apollo HID is presented as the free backend and
   Virtual HID Broker paid notices are suppressed for it.
 - Apollo HID profiles are HID devices, not XInput controllers. Use ViGEmBus if
   XInput compatibility is required.
-- Battery updates and adaptive-trigger feedback are not forwarded by the host
-  adapter. Driver and host hardware validation remain open.
+- Battery updates are not forwarded by the host adapter. Rumble, LED and raw
+  adaptive-trigger feedback are forwarded; the Android TV route is experimental.
+  Driver and host hardware validation remain open.
 
 ## Previously verified host state
 ### 2026-12-04 — Apollo HID Y-axis hotfix (local, unreleased)
@@ -94,13 +120,51 @@ package is not included; install Apollo HID 0.1.0.6 or newer separately.
 - **Regression test:** `InputAxisConversionTest.ConvertsXInputYToHidAxis` covers
   neutral, positive and INT16_MIN values.
 - **Verification:** full CTest **968 tests / 954 pass / 14 skipped / 0 failed**.
-- **Deployment:** controlled service restart on 2026-12-04; previous binary
-  preserved as `apollo.exe.bak-before-y-axis-fix-20261204-011847`; service
-  RUNNING and ports `47984/47989/47990/48010` listening. The live binary reports
-  `1.0.4-dirty` (`7E4B...A4EE`) and includes the fix even though the published
-  `v1.0.4` assets do not.
+- **Deployment (historical):** controlled service restart on 2026-12-04;
+  service was RUNNING and ports `47984/47989/47990/48010` were listening. The
+  file `apollo.exe.bak-before-y-axis-fix-20261204-011847` is **truncated**
+  (108.774.420 B), so it is not a valid rollback. The current live binary is
+  `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; `7E4B...A4EE` belongs to
+  `apollo.exe.bak-before-vhid-warning-20261204`. A verified copy of the live
+  binary is in `deploy-backups\manual-2026-12-05`.
 - **Pending:** reconnect the client and confirm the emulator/game direction; if
   correct, cut a 1.0.5 release with this commit and update the artifact hashes.
+
+### 2026-12-04 — DualSense adaptive-trigger feedback (local, unreleased)
+
+- **Symptom:** a game using a virtual DualSense could not reproduce trigger
+  resistance; rumble sometimes kept running after the game stopped it.
+- **Root cause:** the Apollo HID backend reduced trigger effects to
+  `mode + strength` and dropped the raw 11-byte blocks and the explicit off
+  mode. `apollo_feedback()` had no `adaptive_trigger` case, and zero-motor
+  rumble reports were filtered out before reaching the client.
+- **Fix:** `libs/apollo-input` 0.3.1/0.3.2 preserves both raw trigger blocks and the
+  valid mask and forwards rumble stops. `src/platform/windows/input.cpp` sends
+  `set_adaptive_triggers` with the raw blocks. The PS5 descriptor, VID/PID and
+  input path are unchanged.
+- **Clients:** Artemis PC already applied the packet (off-by-one fixed in
+  `setAdaptiveTriggers`); Artemis TV 1.0.6 adds the experimental Bluetooth
+  output route.
+- **Verification:** host `test_sunshine` 1/1, Apollo HID 15/15, ApolloInput 1/1,
+  Artemis TV 67/67; full builds pass.
+- **Pending:** validate in a real game and on the Android TV hardware.
+
+### 2026-12-05 — ApolloInput 0.3.2 stable Apollo HID identity (local, unreleased)
+
+- **Change:** `Backend::create_with_identity()` and
+  `create_compatible_with_identity()` carry a durable key through profile
+  fallback. The host calls the latter from `alloc_gamepad()` with
+  `pad/<profile>/<globalIndex>`, so the Apollo HID serial, VHF InstanceID,
+  container and pairing MAC no longer rotate with the process ID.
+- **Why:** the previous `next_serial()` used PID + counter. Every process
+  created a new VHF devnode and left the old one as a Code 45 phantom. Stable
+  identity is the first half of the fix; explicit PnP teardown is still
+  required for the last non-present devnode (tracked in the sibling
+  `apollo HID` project).
+- **Verification:** ApolloInput core tests **2/2 passed** (identity propagation
+  through fallback and legacy empty-key path); host `test_sunshine` CTest
+  **1/1 passed**; `apollo.exe` rebuilt. No driver was installed, so the runtime
+  identity path is not yet exercised.
 
 ### 2026-12-03 — 1.0.4 updater verification fix (released)
 
@@ -231,11 +295,17 @@ Apollo crash-loop on `GET /serverinfo`:
 
 ### Apollo HID (native driver, host backend integrated)
 
-- Driver **0.1.2.1** installed in the development machine
-  (`ROOT\SYSTEM\0002`, `OK`), client/core **0.2.1**, protocol 2, up to 8 pads.
-- **9/9** driver/library tests pass. The host now links ApolloInput and exposes
-  `gamepad_driver = apollohid`; the end-to-end host path still needs regression
-  testing against installed Apollo HID hardware.
+- **Current code (2026-12-05):** driver **0.1.5.5**, client/core **0.7.3**,
+  protocol 3, up to 8 pads. Package built and verified with `Inf2Cat` clean;
+  **not installed** on this machine. ApolloInput Nova **0.3.2** with stable
+  identity is wired in the host. Runtime/end-to-end validation is blocked until
+  the driver and service are restored.
+- **Verification evidence:** Apollo HID CTest **18/18 MSVC** and **16/16 MinGW**
+  (2026-12-05); conformance **77/77** and fuzz 5.000 are historical against
+  0.1.5.4. See the sibling `apollo HID/docs/REVISION-ESTADO-2026-12-05.md`.
+- **Historical (2026-11-29, driver 0.1.2.1):** client/core **0.2.1**, protocol 2;
+  9/9 driver/library tests passed at that time. The bullets below are that
+  historical evidence, not the current package.
 - Verified on 2026-11-29:
   - **PS5/DualSense**: enumerates as `054C:0CE6`, 64-byte HID reports and
     DirectInput. It is a **compatibility HID**, not the native DualSense layout:
@@ -259,14 +329,15 @@ Apollo crash-loop on `GET /serverinfo`:
 
 ### `libs/apollo-input`
 
-ApolloInput Nova **0.3.0**, a standalone MIT library with a portable gamepad
-model, profiles, compatibility fallback, anti-drift and Apollo HID/ViGEmBus/
-uinput/null backends. The vendored copy in `libs/apollo-input` builds and passes
-its two tests. The Apollo HID backend uses the native UMDF2 + VHF driver,
-supports all built-in profiles (advanced ones use compatibility HID descriptors),
-and creates one client handle per virtual device. **Implemented does not mean
-native:** PS5 and Xbox use compatibility layouts, and Xbox profiles do not
-expose XInput. See [apollo-input.md](apollo-input.md) and the controller
+ApolloInput Nova **0.3.2**, a standalone MIT library with a portable gamepad
+model, profiles, compatibility fallback, anti-drift, stable identity and Apollo
+HID/ViGEmBus/uinput/null backends. The vendored copy in `libs/apollo-input`
+builds and passes its two tests; the host calls
+`create_compatible_with_identity()` with `pad/<profile>/<globalIndex>`. The Apollo HID backend uses the native UMDF2 + VHF driver,
+supports all built-in profiles (PS5 is native; Xbox/Switch/Steam use
+compatibility HID descriptors), and creates one client handle per virtual
+device. **Implemented does not mean native for every profile:** Xbox profiles
+do not expose XInput. See [apollo-input.md](apollo-input.md) and the controller
 compatibility study in [controller-compatibility.md](controller-compatibility.md).
 
 The Apollo streaming host has the ApolloInput precision patch applied:
