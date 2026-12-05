@@ -10,9 +10,10 @@
 > **401** unauthenticated. The Apollo HID driver **0.1.5.5** is installed
 > (`ROOT\SYSTEM\0002 = OK`, `DriverVersion 0.1.5.5`, local self-signed dev
 > certificate) and conformance passed **85/85 + fuzz 5.000**, leaving **0 Apollo
-> phantom devnodes**. The live `apollo.exe` is still `1.0.4-dirty` SHA-256
-> `CE8B83E5...C312E6`; the new 0.3.2 build is **not deployed**. A verified copy
-> of the live binary is in `deploy-backups\manual-2026-12-05\apollo.exe`.
+> phantom devnodes**. The deployed host is the new **0.3.2 build**, SHA-256
+> `57B508C2...C3ABA8`, 238.792.835 B (it still reports `1.0.4-dirty` because the
+> 1.0.5 version bump is pending). The previous binary is preserved as
+> `deploy-backups\manual-2026-12-05\apollo.exe` (SHA `CE8B83E5...C312E6`).
 
 ## Release
 
@@ -40,18 +41,17 @@ SudoVDA package, setup scripts, tools, `version` and `zlib1.dll`. Binaries and
 installer are unsigned.
 
 > **Local hotfix (2026-12-04/05):** `main` contains `fe7579c7`
-> (`fix(input): invert Y axes for Apollo HID gamepads`). The live binary reports
-> `1.0.4-dirty` and SHA-256 `CE8B83E5...C312E6`; the tag `v1.0.4` and its
-> published assets do not include the hotfix. The hash previously recorded
-> (`7E4BC519...A4EE`) belongs to `apollo.exe.bak-before-vhid-warning-20261204`,
-> not to the live binary. `apollo.exe.bak-before-y-axis-fix-20261204-011847` is
-> truncated at 108.774.420 B and must not be used for rollback. A verified copy
-> of the live binary is in `deploy-backups\manual-2026-12-05\apollo.exe`
-> (238.748.978 B, same SHA-256). A 1.0.5 release is pending validation of the
-> emulator/game stick direction. The host binary statically links Apollo HID
-> client/core code from the private sibling checkout used to build this release.
-> The UMDF2 driver package is not included; install Apollo HID 0.1.5.5 or newer
-> separately.
+> (`fix(input): invert Y axes for Apollo HID gamepads`). The deployed 0.3.2
+> build reports `1.0.4-dirty` and SHA-256 `57B508C2...C3ABA8`; the tag `v1.0.4`
+> and its published assets do not include the hotfix. The previous live binary
+> (`CE8B83E5...C312E6`) is preserved in
+> `deploy-backups\manual-2026-12-05\apollo.exe`; the older hash
+> `7E4BC519...A4EE` belongs to `apollo.exe.bak-before-vhid-warning-20261204`.
+> `apollo.exe.bak-before-y-axis-fix-20261204-011847` is truncated at
+> 108.774.420 B and must not be used for rollback. A 1.0.5 release is pending
+> validation of the emulator/game stick direction. The host binary statically
+> links Apollo HID client/core code from the private sibling checkout. The UMDF2
+> driver package is not included; install Apollo HID 0.1.5.5 or newer separately.
 
 > **Unreleased Web UI/Input (2026-12-04):** this machine is configured with
 > `gamepad_driver = apollohid`; the service is running and the 0.1.5.5 driver is
@@ -74,8 +74,8 @@ installer are unsigned.
 | Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
-| Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The live binary is `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; a verified copy exists in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-05 22:25) | Apollo HID **0.1.5.5** installed and `OK`; conformance **85/85 + fuzz 5.000**, **30 Apollo devnodes + 3 orphan HID children** removed and **0 remaining**; total non-present back to 129 (0 VHF). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. Host rebuilt with ApolloInput 0.3.2: `test_sunshine` **1/1**, ApolloInput core **2/2**. The new `apollo.exe` is **not deployed**; live binary is still 1.0.4-dirty |
+| Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
+| Current state (2026-12-05 22:35) | Apollo HID **0.1.5.5** installed and `OK`; conformance **85/85 + fuzz 5.000**, **30 Apollo devnodes + 3 orphan HID children** removed and **0 remaining**; total non-present 129 (0 VHF). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. The new **0.3.2 host build** is deployed: SHA-256 `57B508C2...C3ABA8`, 238.792.835 B, reports `1.0.4-dirty`; `test_sunshine` **1/1**, ApolloInput core **2/2**. Y-axis/game validation still pending |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -86,8 +86,8 @@ installer are unsigned.
 - `gamepad_driver = apollohid` is a Windows-only explicit backend. It is not
   included in the existing `all` policy. On this machine it is configured in
   `sunshine.conf`; the service is Running and the 0.1.5.5 driver is installed,
-  so the backend is operational for the current 1.0.4-dirty host. The new 0.3.2
-  host build is not deployed yet.
+  so the backend is operational for the deployed 0.3.2 build (still reporting
+  `1.0.4-dirty` until the 1.0.5 version bump).
 - ApolloInput Nova **0.3.2** adds `create_with_identity()` and
   `create_compatible_with_identity()`. The host calls the latter from
   `alloc_gamepad()` with `pad/<profile>/<globalIndex>`, so the Apollo HID
@@ -125,10 +125,10 @@ installer are unsigned.
 - **Deployment (historical):** controlled service restart on 2026-12-04;
   service was RUNNING and ports `47984/47989/47990/48010` were listening. The
   file `apollo.exe.bak-before-y-axis-fix-20261204-011847` is **truncated**
-  (108.774.420 B), so it is not a valid rollback. The current live binary is
-  `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; `7E4B...A4EE` belongs to
-  `apollo.exe.bak-before-vhid-warning-20261204`. A verified copy of the live
-  binary is in `deploy-backups\manual-2026-12-05`.
+  (108.774.420 B), so it is not a valid rollback. The current live binary is the
+  0.3.2 build, SHA-256 `57B508C2...C3ABA8`; the previous binary
+  `CE8B83E5...C312E6` is preserved in `deploy-backups\manual-2026-12-05`.
+  `7E4B...A4EE` belongs to `apollo.exe.bak-before-vhid-warning-20261204`.
 - **Pending:** reconnect the client and confirm the emulator/game direction; if
   correct, cut a 1.0.5 release with this commit and update the artifact hashes.
 
@@ -313,8 +313,8 @@ Apollo crash-loop on `GET /serverinfo`:
   0.1.5.5, with **30 Apollo devnodes + 3 orphan children removed** and
   **0 VHF Apollo/children**. See the sibling
   `apollo HID/docs/REVISION-ESTADO-2026-12-05.md`.
-- **Host binary:** the live `apollo.exe` is still 1.0.4-dirty; the 0.3.2 build
-  is compiled but not deployed. Y-axis/game validation remains open.
+- **Host binary:** the 0.3.2 build is deployed (SHA `57B508C2...C3ABA8`,
+  238.792.835 B, reports `1.0.4-dirty`); Y-axis/game validation remains open.
 - **Historical (2026-11-29, driver 0.1.2.1):** client/core **0.2.1**, protocol 2;
   9/9 driver/library tests passed at that time. The bullets below are that
   historical evidence, not the current package.
