@@ -10,7 +10,8 @@
 > **401** unauthenticated. The Apollo HID driver **0.1.5.5** is installed
 > (`ROOT\SYSTEM\0002 = OK`, `DriverVersion 0.1.5.5`, local self-signed dev
 > certificate) and conformance passed **85/85 + fuzz 5.000**, leaving **0 Apollo
-> phantom devnodes**. The deployed host is the new **0.3.2 build**, SHA-256
+> phantom devnodes**. **DualSense virtual validated in an emulator and Ghost of
+> Tsushima on 2026-12-05** (user report). The deployed host is the new **0.3.2 build**, SHA-256
 > `57B508C2...C3ABA8`, 238.792.835 B (it still reports `1.0.4-dirty` because the
 > 1.0.5 version bump is pending). The previous binary is preserved as
 > `deploy-backups\manual-2026-12-05\apollo.exe` (SHA `CE8B83E5...C312E6`).
@@ -75,7 +76,7 @@ installer are unsigned.
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-05 22:35) | Apollo HID **0.1.5.5** installed and `OK`; conformance **85/85 + fuzz 5.000**, **30 Apollo devnodes + 3 orphan HID children** removed and **0 remaining**; total non-present 129 (0 VHF). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. The new **0.3.2 host build** is deployed: SHA-256 `57B508C2...C3ABA8`, 238.792.835 B, reports `1.0.4-dirty`; `test_sunshine` **1/1**, ApolloInput core **2/2**. Y-axis/game validation still pending |
+| Current state (2026-12-05 22:35) | Apollo HID **0.1.5.5** installed and `OK`; conformance **85/85 + fuzz 5.000**, **30 Apollo devnodes + 3 orphan HID children** removed and **0 remaining**; total non-present 129 (0 VHF). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. The new **0.3.2 host build** is deployed: SHA-256 `57B508C2...C3ABA8`, 238.792.835 B, reports `1.0.4-dirty`; `test_sunshine` **1/1**, ApolloInput core **2/2**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; DS4/Xbox/Switch/Steam and 1.000 cycles pending |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -129,8 +130,9 @@ installer are unsigned.
   0.3.2 build, SHA-256 `57B508C2...C3ABA8`; the previous binary
   `CE8B83E5...C312E6` is preserved in `deploy-backups\manual-2026-12-05`.
   `7E4B...A4EE` belongs to `apollo.exe.bak-before-vhid-warning-20261204`.
-- **Pending:** reconnect the client and confirm the emulator/game direction; if
-  correct, cut a 1.0.5 release with this commit and update the artifact hashes.
+- **Validated 2026-12-05:** DualSense virtual works in an emulator and **Ghost of
+  Tsushima** (user report, "va perfecto"). The remaining gate is the other
+  controller profiles, 1.000 cycles/kill/restart, and the signed 1.0.5 release.
 
 ### 2026-12-04 — DualSense adaptive-trigger feedback (local, unreleased)
 
@@ -314,7 +316,8 @@ Apollo crash-loop on `GET /serverinfo`:
   **0 VHF Apollo/children**. See the sibling
   `apollo HID/docs/REVISION-ESTADO-2026-12-05.md`.
 - **Host binary:** the 0.3.2 build is deployed (SHA `57B508C2...C3ABA8`,
-  238.792.835 B, reports `1.0.4-dirty`); Y-axis/game validation remains open.
+  238.792.835 B, reports `1.0.4-dirty`); DualSense/Ghost of Tsushima validated,
+  other controllers and 1.000 cycles remain open.
 - **Historical (2026-11-29, driver 0.1.2.1):** client/core **0.2.1**, protocol 2;
   9/9 driver/library tests passed at that time. The bullets below are that
   historical evidence, not the current package.
