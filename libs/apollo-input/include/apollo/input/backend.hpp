@@ -6,6 +6,7 @@
 
 #include "apollo/input/gamepad.hpp"
 
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -35,6 +36,19 @@ namespace apollo::input {
   };
 
   /**
+   * @brief One raw DualSense adaptive-trigger effect block.
+   *
+   * The block is the exact 11-byte firmware payload: one mode byte followed by
+   * ten parameters. Keeping it raw is required for resistance effects
+   * (weapon, bow, galloping, machine, feedback) because reducing them to
+   * `mode + strength` discards the zone map and timing parameters.
+   */
+  struct TriggerEffect {
+    std::uint8_t mode = 0;  ///< Raw firmware mode; 0x05 means "off".
+    std::array<std::uint8_t, 10> parameters {};  ///< Raw effect parameters.
+  };
+
+  /**
    * @brief Feedback payload from the operating system or a game.
    */
   struct Feedback {
@@ -47,8 +61,18 @@ namespace apollo::input {
     std::uint8_t led_green = 0;  ///< LED green component.
     std::uint8_t led_blue = 0;  ///< LED blue component.
     std::uint8_t player_leds = 0;  ///< Player LED bitmask, when reported.
-    std::uint8_t trigger = 0;  ///< Trigger index for adaptive effects.
-    std::uint8_t trigger_mode = 0;  ///< Backend-defined effect mode.
+    std::uint8_t trigger = 0;  ///< Legacy trigger index for adaptive effects.
+    std::uint8_t trigger_mode = 0;  ///< Legacy backend-defined effect mode.
+    /**
+     * @brief Bitmask of adaptive-trigger blocks carried by the report.
+     *
+     * 0x04 is the right trigger and 0x08 is the left trigger, matching the
+     * DualSense output report valid flags. The mask is kept so an explicit
+     * "off" effect is forwarded instead of being treated as no feedback.
+     */
+    std::uint8_t trigger_valid_flags = 0;
+    TriggerEffect left_trigger_effect;  ///< Raw left trigger effect block.
+    TriggerEffect right_trigger_effect;  ///< Raw right trigger effect block.
   };
 
   /**
@@ -167,6 +191,31 @@ namespace apollo::input {
     virtual std::unique_ptr<Device> create(Profile profile, const std::string &name, std::string *error = nullptr) = 0;
 
     /**
+     * @brief Create a device with a durable identity key.
+     *
+     * Backends that expose stable PnP paths, serials or containers should
+     * derive them from @p identity_key. The same key must produce the same
+     * Windows device across process restarts and driver reloads, so a game's
+     * DirectInput binding or Steam's per-controller configuration survives.
+     *
+     * The default implementation ignores the key and calls create(). Callers
+     * that need stable identity should use a backend that overrides this.
+     *
+     * @param profile Requested controller profile.
+     * @param name Name shown by the operating system.
+     * @param identity_key Stable caller key (for example "pad/dualsense/0").
+     * @param error Optional human-readable reason when creation fails.
+     * @return Device, or null when the profile or backend is unavailable.
+     */
+    virtual std::unique_ptr<Device> create_with_identity(Profile profile,
+                                                         const std::string &name,
+                                                         const std::string &identity_key,
+                                                         std::string *error = nullptr) {
+      (void) identity_key;
+      return create(profile, name, error);
+    }
+
+    /**
      * @brief Create a device, falling back to a simpler compatible profile.
      *
      * The requested profile is tried first. When the backend cannot create it,
@@ -180,6 +229,24 @@ namespace apollo::input {
      * @return Device, or null when no compatible profile is available.
      */
     std::unique_ptr<Device> create_compatible(Profile profile, const std::string &name, std::string *error = nullptr);
+
+    /**
+     * @brief Create a compatible device while preserving a durable identity.
+     *
+     * Works like create_compatible(), but passes @p identity_key to every
+     * profile attempt. The key identifies the logical controller, not the
+     * emulated profile, so a fallback does not change the Windows identity.
+     *
+     * @param profile Preferred controller profile.
+     * @param name Name shown by the operating system.
+     * @param identity_key Stable caller key.
+     * @param error Optional human-readable reason when every profile fails.
+     * @return Device, or null when no compatible profile is available.
+     */
+    std::unique_ptr<Device> create_compatible_with_identity(Profile profile,
+                                                            const std::string &name,
+                                                            const std::string &identity_key,
+                                                            std::string *error = nullptr);
 
     /**
      * @brief Profiles supported by this backend.

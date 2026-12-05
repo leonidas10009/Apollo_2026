@@ -89,11 +89,20 @@ namespace {
       return std::make_unique<FakeDevice>(profile, name);
     }
 
+    std::unique_ptr<apollo::input::Device> create_with_identity(apollo::input::Profile profile,
+                                                                const std::string &name,
+                                                                const std::string &identity_key,
+                                                                std::string *error) override {
+      identity_attempts.push_back(identity_key);
+      return create(profile, name, error);
+    }
+
     std::vector<apollo::input::Profile> supported_profiles() const override {
       return supported_;
     }
 
     std::vector<apollo::input::Profile> attempts;
+    std::vector<std::string> identity_attempts;
 
   private:
     std::vector<apollo::input::Profile> supported_;
@@ -369,6 +378,30 @@ namespace {
     device = unsupported.create_compatible(Profile::dualsense, "No Pad", &error);
     CHECK(device == nullptr);
     CHECK(!error.empty());
+
+    // create_compatible() keeps the legacy path: every profile attempt gets an
+    // empty identity key.
+    backend.attempts.clear();
+    backend.identity_attempts.clear();
+    device = backend.create_compatible(Profile::dualsense, "Compatible Pad", &error);
+    CHECK(device != nullptr);
+    CHECK(backend.identity_attempts.size() == backend.attempts.size());
+    CHECK(std::all_of(backend.identity_attempts.begin(),
+                      backend.identity_attempts.end(),
+                      [](const std::string &key) { return key.empty(); }));
+
+    // The durable overload forwards the same key through every fallback, so a
+    // profile downgrade does not change the Windows identity.
+    backend.attempts.clear();
+    backend.identity_attempts.clear();
+    const std::string identity_key = "pad/dualsense/0";
+    device = backend.create_compatible_with_identity(Profile::dualsense, "Compatible Pad", identity_key, &error);
+    CHECK(device != nullptr);
+    CHECK(backend.attempts.size() == backend.identity_attempts.size());
+    CHECK(std::all_of(backend.identity_attempts.begin(),
+                      backend.identity_attempts.end(),
+                      [&](const std::string &key) { return key == identity_key; }));
+    CHECK((backend.attempts == std::vector<Profile> {Profile::dualsense, Profile::dualshock4, Profile::xbox_360}));
   }
 
   void test_null_backend() {

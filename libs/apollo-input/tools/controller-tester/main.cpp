@@ -1105,6 +1105,11 @@ namespace {
         rumble_high = feedback.high_frequency;
       } else if (feedback.type == apollo::input::FeedbackType::led) {
         std::printf("\nLED: rgb(%u,%u,%u)\n", feedback.led_red, feedback.led_green, feedback.led_blue);
+      } else if (feedback.type == apollo::input::FeedbackType::adaptive_trigger) {
+        std::printf("\nAdaptive: flags=0x%02X left=0x%02X right=0x%02X\n",
+                    static_cast<unsigned>(feedback.trigger_valid_flags),
+                    static_cast<unsigned>(feedback.left_trigger_effect.mode),
+                    static_cast<unsigned>(feedback.right_trigger_effect.mode));
       }
     });
     pad->set_deadzone({3, 2});

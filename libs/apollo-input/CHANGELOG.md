@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.3.2 — 2026-12-05
+
+- Added `Backend::create_with_identity()` and
+  `Backend::create_compatible_with_identity()`. A host can now pass a durable
+  key (for example `pad/dualsense/0`) through profile fallback so the Windows
+  instance, container and pairing MAC survive reconnects and restarts.
+- The Apollo HID backend derives its 16-byte serial from that key with
+  `make_identity_id()`/`make_short_serial()` instead of PID + counter. The
+  embedded identity source keeps the package self-contained.
+- `create()` and `create_compatible()` keep their previous behavior for legacy
+  callers; the default identity overload forwards to `create()`.
+- Added core tests for identity propagation through fallback and for the legacy
+  empty-key path.
+
+## 0.3.1 — 2026-12-04
+
+- Preserved the raw 11-byte DualSense adaptive-trigger blocks and the trigger
+  valid mask in `Feedback`. This lets a host forward resistance effects
+  (weapon, bow, galloping, machine, feedback) and explicit "off" effects
+  without reducing them to a mode or strength.
+- Forwarded zero-valued rumble reports as stop requests. Previously only
+  non-zero motor values were emitted, so a physical controller could keep
+  vibrating until the client rumble timeout expired.
+- Added regression coverage for trigger-only reports, explicit off effects and
+  rumble stop reports.
+
 ## 0.3.0 — 2026-11-21
 
 - Added the Apollo HID backend (`BackendKind::apollo_hid`) for the UMDF2 + VHF

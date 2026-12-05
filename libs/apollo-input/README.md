@@ -5,11 +5,14 @@
 
 **ApolloInput Nova** is a standalone, MIT-licensed C++ library for creating
 virtual gamepads. It is the reusable input layer extracted from Apollo 2026.
+Current version: **0.3.2**.
 
 It includes:
 
 - a portable gamepad model with buttons, sticks, triggers, touchpads, IMU,
   paddles and misc buttons,
+- raw DualSense adaptive-trigger feedback (both 11-byte blocks), rumble stops,
+  LED/player-LED feedback and profile-aware capabilities,
 - profile selection and compatibility fallback,
 - radial deadzone and anti-drift filtering,
 - Windows Apollo HID (UMDF2 + VHF) backend,
@@ -58,7 +61,7 @@ Names and aliases are case-insensitive.
 
 | Backend | Platform | Profiles | Notes |
 |---|---|---|---|
-| Apollo HID | Windows | Generic, DualShock 4, DualSense/Edge, Xbox One/Series/Elite, Switch Pro, Steam Controller/Deck | UMDF2 + VHF; protocol 2; one client handle per device; advanced profiles use compatibility HID descriptors |
+| Apollo HID | Windows | Generic, DualShock 4, DualSense/Edge, Xbox One/Series/Elite, Switch Pro, Steam Controller/Deck | UMDF2 + VHF; protocol 3 (protocol 2 compatible); one client handle per device; stable identity via `create_with_identity()` |
 | ViGEmBus | Windows | Xbox 360, DualShock 4 | Other profiles use `create_compatible()` fallback |
 | uinput | Linux | All built-in profiles | No IMU/touchpad/battery/FFB |
 | Null | All | All | No-op for tests and previews |
@@ -67,8 +70,14 @@ Apollo HID is selected explicitly:
 
 ```cpp
 auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_hid);
-auto pad = backend->create_compatible(apollo::input::Profile::dualshock4, "HID Pad");
+auto pad = backend->create_compatible_with_identity(
+  apollo::input::Profile::dualshock4, "HID Pad", "pad/dualshock4/0");
 ```
+
+Use a durable key per logical controller. The same key keeps the Windows
+instance, container and pairing MAC across reconnects, so DirectInput and Steam
+bindings survive. Use `create_compatible()` only for legacy callers that do not
+need a stable identity.
 
 It needs the Apollo HID driver 0.1.0.6 or newer and the sibling `apollo HID`
 checkout. The CMake script auto-detects it or accepts

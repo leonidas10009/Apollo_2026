@@ -82,10 +82,17 @@ namespace apollo::input {
   }
 
   std::unique_ptr<Device> Backend::create_compatible(Profile profile, const std::string &name, std::string *error) {
+    return create_compatible_with_identity(profile, name, {}, error);
+  }
+
+  std::unique_ptr<Device> Backend::create_compatible_with_identity(Profile profile,
+                                                                   const std::string &name,
+                                                                   const std::string &identity_key,
+                                                                   std::string *error) {
     std::string last_error;
     for (const auto candidate : profile_compatibility_chain(profile)) {
       std::string candidate_error;
-      if (auto device = create(candidate, name, &candidate_error)) {
+      if (auto device = create_with_identity(candidate, name, identity_key, &candidate_error)) {
         if (error) {
           error->clear();
         }

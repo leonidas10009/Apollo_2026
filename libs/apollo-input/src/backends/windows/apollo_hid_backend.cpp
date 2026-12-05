@@ -23,6 +23,7 @@
 
   #include <apollo/hid/client.hpp>
   #include <apollo/hid/driver_version.hpp>
+  #include <apollo/hid/identity.hpp>
   #include <apollo/hid/profile.hpp>
   #include <apollo/hid/report.hpp>
   #include <apollo/hid/slots.hpp>
@@ -245,18 +246,34 @@ namespace apollo::input::detail {
     }
 
     /**
-     * @brief Generate a process-unique 16-byte controller serial.
+     * @brief Build a stable 16-byte serial from a caller identity key.
      *
-     * @return Zero-padded serial.
+     * The Apollo HID driver hashes this value again and prefixes the Windows
+     * instance with APOLLO-HID-, so the serial is a namespace token, not a
+     * physical-device identifier.
+     *
+     * @param name Device name (legacy fallback when no key is supplied).
+     * @param profile Requested profile.
+     * @param identity_key Caller-provided durable key, or empty.
+     * @return Zero-padded printable serial.
      */
-    std::array<std::uint8_t, 16> next_serial() {
-      static std::atomic<std::uint32_t> counter {0};
-      const auto sequence = counter.fetch_add(1, std::memory_order_relaxed) + 1;
-      const auto value = static_cast<std::uint32_t>(GetCurrentProcessId()) ^ (sequence * 2654435761U);
+    std::array<std::uint8_t, 16> make_serial(const std::string &name,
+                                             Profile profile,
+                                             const std::string &identity_key) {
+      std::string key = identity_key;
+      if (key.empty()) {
+        // Legacy callers do not pass a key. Include the profile and a
+        // per-process create index so two pads with the same generic name do
+        // not share a devnode. New callers should pass identity_key.
+        static std::atomic<std::uint32_t> counter {0};
+        const auto sequence = counter.fetch_add(1, std::memory_order_relaxed);
+        key = name + "#" + to_string(profile) + "#" + std::to_string(sequence);
+      }
 
+      const auto identity = hid::make_identity_id(key);
+      const auto text = hid::make_short_serial(identity);
       std::array<std::uint8_t, 16> serial {};
-      std::snprintf(reinterpret_cast<char *>(serial.data()), serial.size(),
-                    "APLH-%08X", static_cast<unsigned>(value));
+      std::copy(text.begin(), text.end(), serial.begin());
       return serial;
     }
 
@@ -483,8 +500,11 @@ namespace apollo::input::detail {
           return;
         }
 
-        if (parsed->low_frequency_rumble != 0 || parsed->high_frequency_rumble != 0 ||
-            parsed->left_trigger_rumble != 0 || parsed->right_trigger_rumble != 0) {
+        // Forward every rumble update, including a report whose motors are
+        // zero. The zero report is how most games stop a previous effect; if it
+        // is filtered out the physical controller keeps vibrating until the
+        // client's rumble timeout expires.
+        if (parsed->rumble) {
           Feedback rumble;
           rumble.type = FeedbackType::rumble;
           rumble.low_frequency = static_cast<std::uint16_t>(parsed->low_frequency_rumble) * 257U;
@@ -515,9 +535,20 @@ namespace apollo::input::detail {
           callback(led);
         }
 
-        if (parsed->trigger_mode != hid::AdaptiveTriggerMode::none) {
+        // The game may send a trigger-only report, a rumble-and-trigger
+        // report, or an explicit "off" effect. Forward the exact valid mask
+        // and both raw 11-byte blocks; the host bridge needs them to reproduce
+        // the resistance on the physical DualSense. Filtering on
+        // trigger_mode != none would drop the "off" effect and leave the
+        // previous resistance stuck on the trigger.
+        if (parsed->trigger_valid_flags != 0) {
           Feedback adaptive;
           adaptive.type = FeedbackType::adaptive_trigger;
+          adaptive.trigger_valid_flags = parsed->trigger_valid_flags;
+          adaptive.left_trigger_effect.mode = parsed->left_trigger_effect.mode;
+          adaptive.left_trigger_effect.parameters = parsed->left_trigger_effect.parameters;
+          adaptive.right_trigger_effect.mode = parsed->right_trigger_effect.mode;
+          adaptive.right_trigger_effect.parameters = parsed->right_trigger_effect.parameters;
           adaptive.trigger_mode = static_cast<std::uint8_t>(parsed->trigger_mode);
           adaptive.trigger = 0;
           callback(adaptive);
@@ -597,6 +628,13 @@ namespace apollo::input::detail {
       }
 
       std::unique_ptr<Device> create(Profile profile, const std::string &name, std::string *error) override {
+        return create_with_identity(profile, name, {}, error);
+      }
+
+      std::unique_ptr<Device> create_with_identity(Profile profile,
+                                                   const std::string &name,
+                                                   const std::string &identity_key,
+                                                   std::string *error) override {
         const auto hid_profile = to_hid_profile(profile);
         if (!hid_profile) {
           if (error) {
@@ -630,7 +668,7 @@ namespace apollo::input::detail {
           return nullptr;
         }
 
-        const auto serial = next_serial();
+        const auto serial = make_serial(name, profile, identity_key);
         const auto created = client->create_pad(*hid_profile, hid::AUTO_SLOT, serial, &hid_error);
         if (!created) {
           if (error) {

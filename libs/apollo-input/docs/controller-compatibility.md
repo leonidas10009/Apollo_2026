@@ -4,7 +4,7 @@
 
 This document studies the controllers that the Apollo host can expose to games
 through the standalone `apollo-input` library, released as **ApolloInput Nova
-0.3.0**. It covers:
+0.3.2**. It covers:
 
 - virtual controller profiles created on the host,
 - the Windows Apollo HID (UMDF2 + VHF), Windows ViGEmBus and Linux uinput

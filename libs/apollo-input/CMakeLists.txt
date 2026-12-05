@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(apollo-input VERSION 0.3.0 LANGUAGES CXX)
+project(apollo-input VERSION 0.3.2 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -106,6 +106,7 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/client_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/driver_version_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/descriptors.cpp"
+            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/identity.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/profile.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/report.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/slots.cpp")

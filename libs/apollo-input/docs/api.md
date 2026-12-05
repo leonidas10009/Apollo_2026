@@ -47,9 +47,17 @@ public:
   virtual std::unique_ptr<Device> create(Profile profile,
                                          const std::string &name,
                                          std::string *error = nullptr) = 0;
+  virtual std::unique_ptr<Device> create_with_identity(Profile profile,
+                                                       const std::string &name,
+                                                       const std::string &identity_key,
+                                                       std::string *error = nullptr);
   std::unique_ptr<Device> create_compatible(Profile profile,
                                             const std::string &name,
                                             std::string *error = nullptr);
+  std::unique_ptr<Device> create_compatible_with_identity(Profile profile,
+                                                          const std::string &name,
+                                                          const std::string &identity_key,
+                                                          std::string *error = nullptr);
   virtual std::vector<Profile> supported_profiles() const = 0;
 };
 ```
@@ -58,6 +66,19 @@ public:
 tries the requested profile and then walks `profile_compatibility_chain()`.
 The returned device reports the profile it actually emulates through
 `DeviceInfo::profile`.
+
+`create_with_identity()` lets a host pass a durable key. The Apollo HID backend
+derives a stable `APLH-` serial from it, so the Windows instance, container and
+pairing MAC survive a reconnect or process restart. Backends that do not support
+stable identity fall back to `create()` and ignore the key.
+`create_compatible_with_identity()` applies the same key to every profile
+attempt, so a fallback does not change the Windows identity. Use a key that
+identifies the logical controller, not a physical device:
+
+```cpp
+auto pad = backend->create_compatible_with_identity(
+  apollo::input::Profile::dualsense, "HID Pad", "pad/dualsense/0", &error);
+```
 
 ## Device
 
@@ -273,6 +294,11 @@ enum class FeedbackType {
   unknown,
 };
 
+struct TriggerEffect {
+  std::uint8_t mode;
+  std::array<std::uint8_t, 10> parameters;
+};
+
 struct Feedback {
   FeedbackType type;
   std::uint16_t low_frequency;
@@ -285,6 +311,9 @@ struct Feedback {
   std::uint8_t player_leds;
   std::uint8_t trigger;
   std::uint8_t trigger_mode;
+  std::uint8_t trigger_valid_flags;  // 0x04 right, 0x08 left
+  TriggerEffect left_trigger_effect;
+  TriggerEffect right_trigger_effect;
 };
 
 using FeedbackCallback = std::function<void(const Feedback &)>;

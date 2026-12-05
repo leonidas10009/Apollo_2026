@@ -710,6 +710,24 @@ namespace platf {
           feedback_queue->raise(gamepad_feedback_msg_t::make_player_leds(client_relative_index, feedback.player_leds, 0));
         }
         break;
+      case apollo::input::FeedbackType::adaptive_trigger:
+        // Forward both raw 11-byte blocks and the exact valid mask. The client
+        // sends them to the physical DualSense through SDL; reducing them to a
+        // mode or strength loses the resistance zones and makes the trigger
+        // behave like a rumble effect instead of a resistive one.
+        BOOST_LOG(verbose) << "Adaptive triggers: "sv << client_relative_index
+                           << " :: flags "sv << static_cast<int>(feedback.trigger_valid_flags)
+                           << " :: left "sv << static_cast<int>(feedback.left_trigger_effect.mode)
+                           << " :: right "sv << static_cast<int>(feedback.right_trigger_effect.mode);
+        feedback_queue->raise(gamepad_feedback_msg_t::make_adaptive_triggers(
+          client_relative_index,
+          feedback.trigger_valid_flags,
+          feedback.left_trigger_effect.mode,
+          feedback.right_trigger_effect.mode,
+          feedback.left_trigger_effect.parameters,
+          feedback.right_trigger_effect.parameters
+        ));
+        break;
       default:
         break;
     }
@@ -888,7 +906,15 @@ namespace platf {
       }
       auto &slot = raw->apollo_gamepads[id.globalIndex];
       std::string error;
-      slot.device = raw->apollohid->create_compatible(apollo_profile(metadata), "Apollo Stream Controller", &error);
+      // A durable key per profile and slot keeps the VHF InstanceID and the
+      // container stable across sessions, so DirectInput/Steam bindings survive
+      // a reconnect. The key identifies the logical controller, not a specific
+      // physical device; a profile change intentionally gets a new identity.
+      const auto profile = apollo_profile(metadata);
+      const auto identity_key = std::string {"pad/"} + apollo::input::to_string(profile) + "/" +
+                                std::to_string(id.globalIndex);
+      slot.device = raw->apollohid->create_compatible_with_identity(
+        profile, "Apollo Stream Controller", identity_key, &error);
       if (!slot.device) {
         BOOST_LOG(warning) << "Apollo HID could not create gamepad "sv << id.globalIndex << ": "sv << error;
         return -1;
