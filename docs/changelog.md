@@ -20,6 +20,12 @@
   instance, container and pairing MAC survive reconnects and restarts instead
   of rotating with the process ID. Regression tests cover identity propagation
   through profile fallback.
+- **Phantom devnodes:** VHF leaves a Code 45 PnP devnode after `VhfDelete`. The
+  embedded Apollo HID client now removes the exact non-present Apollo parent and
+  HID child with `DIF_REMOVE` from `destroy()`/`close()`, and the first `open()`
+  of the service reaps leftovers from a crash or forced kill. This is the
+  root-cause fix; the manual cleanup script remains only as recovery. Validation
+  with the installed driver and 1.000 cycles is pending.
 
 ### Web UI
 

@@ -104,6 +104,7 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
         target_sources(apollo-input PRIVATE
             src/backends/windows/apollo_hid_backend.cpp
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/client_win32.cpp"
+            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/devnode_cleanup_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/driver_version_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/descriptors.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/identity.cpp"
@@ -113,7 +114,7 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
         target_include_directories(apollo-input PRIVATE
             "${APOLLO_INPUT_APOLLO_HID_DIR}/include")
         target_compile_definitions(apollo-input PRIVATE APOLLO_INPUT_WITH_APOLLO_HID=1)
-        target_link_libraries(apollo-input PRIVATE setupapi)
+        target_link_libraries(apollo-input PRIVATE setupapi cfgmgr32)
         set(_apollo_input_apollo_hid_ready TRUE)
         message(STATUS "apollo-input: Apollo HID backend enabled from ${APOLLO_INPUT_APOLLO_HID_DIR}")
         install(FILES "${APOLLO_INPUT_APOLLO_HID_DIR}/LICENSE"

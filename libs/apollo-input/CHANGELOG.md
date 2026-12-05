@@ -13,6 +13,12 @@
   callers; the default identity overload forwards to `create()`.
 - Added core tests for identity propagation through fallback and for the legacy
   empty-key path.
+- **Phantom devnode lifecycle:** the embedded Apollo HID client now removes the
+  exact non-present `APOLLO-HID-<hex>` VHF parent and its HID child with
+  `SetupDiCallClassInstaller(DIF_REMOVE)` from `Client::destroy()`/`close()`.
+  The first `Client::open()` of the service reaps leftovers from a crashed
+  process. Only non-present Apollo-namespaced devnodes are touched; present
+  devices, physical controllers and other VHF products are excluded.
 
 ## 0.3.1 — 2026-12-04
 

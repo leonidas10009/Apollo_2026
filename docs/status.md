@@ -161,10 +161,16 @@ installer are unsigned.
   identity is the first half of the fix; explicit PnP teardown is still
   required for the last non-present devnode (tracked in the sibling
   `apollo HID` project).
+- **Phantom devnodes:** the embedded Apollo HID client now retires the exact
+  non-present `APOLLO-HID-<hex>` VHF parent and its HID child with `DIF_REMOVE`
+  from `destroy()`/`close()`, and the first `open()` of the service reaps
+  leftovers from a crash or forced kill. Only non-present Apollo devnodes are
+  touched. The manual cleanup script remains as recovery. Driver/1.000-cycle
+  validation is pending.
 - **Verification:** ApolloInput core tests **2/2 passed** (identity propagation
   through fallback and legacy empty-key path); host `test_sunshine` CTest
   **1/1 passed**; `apollo.exe` rebuilt. No driver was installed, so the runtime
-  identity path is not yet exercised.
+  identity and phantom lifecycle paths are not yet exercised.
 
 ### 2026-12-03 — 1.0.4 updater verification fix (released)
 
