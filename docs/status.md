@@ -73,7 +73,7 @@ installer are unsigned.
 | Web suite | **19 files / 264 tests pass** |
 | Update helper | Success and forced-failure rollback verified in an isolated sandbox; `config` preserved, version restored |
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
-| Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. **Not current:** the service is Disabled/Stopped and the driver is absent at 2026-12-05 |
+| Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The live binary is `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; a verified copy exists in `deploy-backups\manual-2026-12-05` |
 | Current state (2026-12-05 22:25) | Apollo HID **0.1.5.5** installed and `OK`; conformance **85/85 + fuzz 5.000**, **30 Apollo devnodes + 3 orphan HID children** removed and **0 remaining**; total non-present back to 129 (0 VHF). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. Host rebuilt with ApolloInput 0.3.2: `test_sunshine` **1/1**, ApolloInput core **2/2**. The new `apollo.exe` is **not deployed**; live binary is still 1.0.4-dirty |
 | `git diff --check` | Clean before release |
@@ -303,14 +303,18 @@ Apollo crash-loop on `GET /serverinfo`:
 
 ### Apollo HID (native driver, host backend integrated)
 
-- **Current code (2026-12-05):** driver **0.1.5.5**, client/core **0.7.3**,
-  protocol 3, up to 8 pads. Package built and verified with `Inf2Cat` clean;
-  **not installed** on this machine. ApolloInput Nova **0.3.2** with stable
-  identity is wired in the host. Runtime/end-to-end validation is blocked until
-  the driver and service are restored.
-- **Verification evidence:** Apollo HID CTest **18/18 MSVC** and **16/16 MinGW**
-  (2026-12-05); conformance **77/77** and fuzz 5.000 are historical against
-  0.1.5.4. See the sibling `apollo HID/docs/REVISION-ESTADO-2026-12-05.md`.
+- **Current code (2026-12-05):** driver **0.1.5.5 installed and OK**
+  (`ROOT\SYSTEM\0002`, `DriverVersion 0.1.5.5`, local self-signed certificate),
+  client/core **0.7.3**, protocol 3, up to 8 pads. ApolloInput Nova **0.3.2**
+  with stable identity and client-owned PnP cleanup is wired in the host. The
+  service is Running/Automatic and the driver runtime path is validated.
+- **Verification evidence:** Apollo HID CTest **19/19 MSVC** and **17/17
+  MinGW** (2026-12-05); conformance **85/85 + fuzz 5.000** against the installed
+  0.1.5.5, with **30 Apollo devnodes + 3 orphan children removed** and
+  **0 VHF Apollo/children**. See the sibling
+  `apollo HID/docs/REVISION-ESTADO-2026-12-05.md`.
+- **Host binary:** the live `apollo.exe` is still 1.0.4-dirty; the 0.3.2 build
+  is compiled but not deployed. Y-axis/game validation remains open.
 - **Historical (2026-11-29, driver 0.1.2.1):** client/core **0.2.1**, protocol 2;
   9/9 driver/library tests passed at that time. The bullets below are that
   historical evidence, not the current package.
