@@ -4,14 +4,15 @@
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
 >
-> **Current machine state (2026-12-05):** `ApolloService` is **Disabled/Stopped**;
-> no Apollo HID driver is installed (`ROOT\SYSTEM\0002` absent); the live
-> `apollo.exe` is `1.0.4-dirty` with SHA-256
-> `CE8B83E550E0F6A5A1E0CBCFEC45D2D5087027A4E472580A83C3B3E983C312E6`, not the
-> previously documented `7E4BC519...`. A verified copy of the live binary is in
-> `deploy-backups\manual-2026-12-05\apollo.exe`. The host now uses
-> **ApolloInput Nova 0.3.2** with stable Apollo HID identities, but the driver
-> runtime path is not validated until the environment is restored.
+> **Current machine state (2026-12-05 22:16):** `ApolloService` is
+> **Running / Automatic** (`sunshinesvc.exe` 22604 → `apollo.exe` 21524);
+> ports `47984/47989/47990/48010` are listening and the Web UI on 47990 returns
+> **401** unauthenticated. The Apollo HID driver **0.1.5.5** is installed
+> (`ROOT\SYSTEM\0002 = OK`, `DriverVersion 0.1.5.5`, local self-signed dev
+> certificate) and conformance passed **85/85 + fuzz 5.000**, leaving **0 Apollo
+> phantom devnodes**. The live `apollo.exe` is still `1.0.4-dirty` SHA-256
+> `CE8B83E5...C312E6`; the new 0.3.2 build is **not deployed**. A verified copy
+> of the live binary is in `deploy-backups\manual-2026-12-05\apollo.exe`.
 
 ## Release
 
@@ -53,9 +54,9 @@ installer are unsigned.
 > separately.
 
 > **Unreleased Web UI/Input (2026-12-04):** this machine is configured with
-> `gamepad_driver = apollohid`, but at 2026-12-05 `ApolloService` is
-> Disabled/Stopped and no Apollo HID driver is installed, so the path is not
-> operational. The Web UI now shows backend-specific descriptions and profile
+> `gamepad_driver = apollohid`; the service is running and the 0.1.5.5 driver is
+> installed, so the path is operational for hardware tests (the live host binary
+> is still 1.0.4-dirty). The Web UI now shows backend-specific descriptions and profile
 > summaries for every backend choice in all 22 supported locales, presents
 > Apollo HID as the free backend, and suppresses Virtual HID Broker paid-driver
 > notices when Apollo HID is selected. The deployed bundle is
@@ -74,7 +75,7 @@ installer are unsigned.
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. **Not current:** the service is Disabled/Stopped and the driver is absent at 2026-12-05 |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The live binary is `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; a verified copy exists in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-05) | `ApolloService` Disabled/Stopped; no Apollo HID driver. Host rebuilt with ApolloInput 0.3.2 and `create_with_identity`: `test_sunshine` CTest **1/1 passed**, ApolloInput core tests **2/2 passed**. The new `apollo.exe` was built but **not deployed**; runtime validation pending |
+| Current state (2026-12-05 22:16) | Apollo HID **0.1.5.5** installed and `OK`; conformance **85/85 + fuzz 5.000**, 13 phantoms removed and **0 Apollo**; `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. Host rebuilt with ApolloInput 0.3.2: `test_sunshine` **1/1**, ApolloInput core **2/2**. The new `apollo.exe` is **not deployed**; live binary is still 1.0.4-dirty |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -84,8 +85,9 @@ installer are unsigned.
 
 - `gamepad_driver = apollohid` is a Windows-only explicit backend. It is not
   included in the existing `all` policy. On this machine it is configured in
-  `sunshine.conf`, but at 2026-12-05 the service is Disabled/Stopped and the
-  driver is absent, so the backend is not operational.
+  `sunshine.conf`; the service is Running and the 0.1.5.5 driver is installed,
+  so the backend is operational for the current 1.0.4-dirty host. The new 0.3.2
+  host build is not deployed yet.
 - ApolloInput Nova **0.3.2** adds `create_with_identity()` and
   `create_compatible_with_identity()`. The host calls the latter from
   `alloc_gamepad()` with `pad/<profile>/<globalIndex>`, so the Apollo HID
