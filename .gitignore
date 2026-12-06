@@ -69,3 +69,8 @@ venv/
 # SudoVDA driver package binaries required by the Windows installer
 !src_assets/windows/drivers/sudovda/SudoVDA.dll
 !src_assets/windows/drivers/sudovda/nefconc.exe
+
+# Apollo HID driver package binaries required by the Windows installer
+!src_assets/windows/drivers/apollohid/apollohid_umdf.dll
+!src_assets/windows/drivers/apollohid/apollo_xusb360.dll
+!src_assets/windows/drivers/apollohid/nefconc.exe
