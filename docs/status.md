@@ -4,20 +4,24 @@
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
 >
-> **Current machine state (2026-12-06 16:30):** `ApolloService` is
-> **Running / Automatic** (`apollo.exe` PID 28236); ports
+> **Current machine state (2026-12-06 17:36):** `ApolloService` is
+> **Running / Automatic** (`apollo.exe` PID 28968); ports
 > `47984/47989/47990/48010` are listening and the Web UI on 47990 returns
-> **401** unauthenticated. The Apollo HID driver **0.1.5.5** is installed
-> (`ROOT\SYSTEM\0002 = OK`, `DriverVersion 0.1.5.5`, local self-signed dev
+> **401** unauthenticated. The Apollo HID driver **0.1.5.6** is installed
+> (`ROOT\SYSTEM\0002 = OK`, `DriverVersion 0.1.5.6`, local self-signed dev
 > certificate) and conformance passed **92/92 + fuzz 5.000**, leaving **0 Apollo
 > phantom devnodes**. **DualSense virtual validated in an emulator and Ghost of
-> Tsushima on 2026-12-05** (user report). The deployed host is the **reaper
-> build**, SHA-256 `DAF83636...E91579E`, 238.809.948 B (it still reports
-> `1.0.4-dirty` because the 1.0.5 version bump is pending). The previous binary
-> is preserved as `deploy-backups\manual-2026-12-06\apollo.exe` (SHA
-> `57B508C2...C3ABA8`). A crash-style ghost (2 Apollo + 1 orphan) was removed by
-> the running service in **30 s**; the dry-run returned 130 non-present, 0
-> Apollo, 0 orphans.
+> Tsushima on 2026-12-05** (user report). The deployed host is the corrected
+> **XUSB/reaper build**, SHA-256 `16E6041D...21C0E9DF`, 238.833.058 B (it still
+> reports `1.0.4-dirty` because the 1.0.5 version bump is pending), with
+> `gamepad = xone`. **XUSB standalone** works: identity `045E:02D1`, slot 1,
+> packets 1→126→251, rumble 117/58 and LED feedback. **Through the streaming
+> client the emulator still does not see the pad**; the first XUSB binary was
+> linked from stale objects and an old HID Xbox Series pad may remain present
+> until the emulator closes. See the sibling
+> `apollo HID/docs/INCIDENT-EMULATOR-XUSB-2026-12-06.md`. A crash-style HID
+> ghost (2 Apollo + 1 orphan) was removed by the running service in **30 s**;
+> the dry-run returned 130 non-present, 0 Apollo, 0 orphans.
 
 ## Release
 
@@ -79,7 +83,7 @@ installer are unsigned.
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-06 16:30) | Apollo HID **0.1.5.5** installed and `OK`; conformance **92/92 + fuzz 5.000**, **8 Apollo devnodes + 0 orphan HID children** removed and **0 remaining**; total non-present 130 (0 VHF). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**. The **reaper host build** is deployed: SHA-256 `DAF83636...E91579E`, 238.809.948 B, reports `1.0.4-dirty`; host suite **971 tests / 957 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. Crash-style ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; real-game reaper check, DS4/Xbox/Switch/Steam and 1.000 cycles pending |
+| Current state (2026-12-06 17:36) | Apollo HID **0.1.5.6** installed and `OK`; conformance **92/92 + fuzz 5.000**, **12 Apollo devnodes + 0 orphan HID children** removed and **0 remaining**; total non-present 130 (0 VHF, 0 XUSB). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `16E6041D...21C0E9DF`, 238.833.058 B, reports `1.0.4-dirty`; host suite **971 tests / 957 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02D1`, slot 1, packets 1→126→251, rumble 117/58. **Client/emulator still does not see the pad**; see `apollo HID/docs/INCIDENT-EMULATOR-XUSB-2026-12-06.md`. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -92,12 +96,14 @@ installer are unsigned.
   `sunshine.conf`; the service is Running and the 0.1.5.5 driver is installed,
   so the backend is operational for the deployed 0.3.2 build (still reporting
   `1.0.4-dirty` until the 1.0.5 version bump).
-- ApolloInput Nova **0.3.3** adds `create_with_identity()`,
-  `create_compatible_with_identity()` and `reap_stale_devices()`. The host calls
-  the identity overload from `alloc_gamepad()` with
-  `pad/<profile>/<globalIndex>`, so the Apollo HID instance, container and
-  pairing MAC are stable across sessions instead of depending on the process
-  ID. `reap_stale_devices()` feeds the session-end burst and the 60 s reaper.
+- ApolloInput Nova **0.4.0** adds `create_with_identity()`,
+  `create_compatible_with_identity()`, native Xbox XUSB/XInput profiles and
+  `reap_stale_devices()`. The host calls the identity overload from
+  `alloc_gamepad()` with `pad/<profile>/<globalIndex>`, so the Apollo HID
+  instance, container and pairing MAC are stable across sessions instead of
+  depending on the process ID. Xbox profiles create an XUSB pad whose reported
+  VID/PID follows the selected profile; `reap_stale_devices()` feeds the
+  session-end burst and the 60 s reaper.
 - Host routing supports device lifecycle, buttons, axes, triggers, configured
   deadzones, touchpad, IMU, rumble (including stops), LED and raw
   adaptive-trigger feedback.
@@ -309,14 +315,15 @@ Apollo crash-loop on `GET /serverinfo`:
 
 ### Apollo HID (native driver, host backend integrated)
 
-- **Current code (2026-12-06):** driver **0.1.5.5 installed and OK**
-  (`ROOT\SYSTEM\0002`, `DriverVersion 0.1.5.5`, local self-signed certificate),
-  client/core **0.7.4**, protocol 3, up to 8 pads. ApolloInput Nova **0.3.3**
-  with stable identity, client-owned PnP cleanup and `reap_stale_devices()` is
-  wired in the host. The host frees a pad, reaps immediately and triggers a
-  one-second retry burst for 30 s; a 60 s reaper remains as the long-stop. The
-  reaper skips while a controller is active and performs one SetupAPI
-  enumeration per pass, so it does not run during streaming.
+- **Current code (2026-12-06):** driver **0.1.5.6 installed and OK**
+  (`ROOT\SYSTEM\0002`, `DriverVersion 0.1.5.6`, local self-signed certificate),
+  client/core **0.7.4**, protocol 3, up to 8 pads. ApolloInput Nova **0.4.0**
+  with stable identity, Xbox XUSB/XInput profiles, client-owned PnP cleanup and
+  `reap_stale_devices()` is wired in the host. Xbox 360/One/Series/Elite use the
+  native XUSB companion; the selected profile sets the reported VID/PID. The
+  host frees a pad, reaps immediately and triggers a one-second retry burst for
+  30 s; a 60 s reaper remains as the long-stop. The reaper skips while a
+  controller is active and performs one SetupAPI enumeration per pass.
 - **Verification evidence:** Apollo HID CTest **19/19 MSVC** and **17/17
   MinGW** (2026-12-05); conformance **92/92 + fuzz 5.000** against the installed
   0.1.5.5 (2026-12-06; 85/85 the day before), with **8 Apollo devnodes + 0
@@ -325,13 +332,18 @@ Apollo crash-loop on `GET /serverinfo`:
   2026-12-06 a non-elevated CTest had left 72 parents + 36 orphans; elevated
   cleanup returned 130 non-present devnodes and **0 Apollo / 0 orphans**. The
   conformance tool now skips with exit 77 when not elevated.
-- **Host binary:** the reaper build is deployed (SHA `DAF83636...E91579E`,
-  238.809.948 B, reports `1.0.4-dirty`); DualSense/Ghost of Tsushima validated.
-  A crash-style ghost (2 Apollo + 1 orphan) was removed by the running service
-  in **30 s**, and the dry-run returned 130 non-present / 0 Apollo / 0 orphans.
-  Pending: the same measurement with a real game, DS4/Xbox/Switch/Steam,
-  `joy.cpl`/Steam, feedback detail, 1.000 cycles and signed 1.0.5. Full list in
-  the sibling `apollo HID/docs/PENDING-VALIDATION-2026-12-06.md`.
+- **Host binary:** the corrected XUSB/reaper build is deployed (SHA
+  `16E6041D...21C0E9DF`, 238.833.058 B, reports `1.0.4-dirty`); DualSense/Ghost
+  of Tsushima validated. A crash-style HID ghost (2 Apollo + 1 orphan) was
+  removed by the running service in **30 s**, and the dry-run returned 130
+  non-present / 0 Apollo / 0 orphans. **Open P0:** the emulator through the
+  streaming client still does not see the virtual pad. The first XUSB binary was
+  linked from stale objects; the corrected binary is deployed and the next
+  session must close the old HID pad, start fresh and verify the log line
+  `profile xone via XUSB/XInput`. Pending also: real game, DS4/Xbox/Switch/
+  Steam, `joy.cpl`/Steam, feedback detail, 1.000 cycles and signed 1.0.5. Full
+  list in the sibling `apollo HID/docs/PENDING-VALIDATION-2026-12-06.md` and
+  `INCIDENT-EMULATOR-XUSB-2026-12-06.md`.
 - **Historical (2026-11-29, driver 0.1.2.1):** client/core **0.2.1**, protocol 2;
   9/9 driver/library tests passed at that time. The bullets below are that
   historical evidence, not the current package.
@@ -358,9 +370,9 @@ Apollo crash-loop on `GET /serverinfo`:
 
 ### `libs/apollo-input`
 
-ApolloInput Nova **0.3.3**, a standalone MIT library with a portable gamepad
-model, profiles, compatibility fallback, anti-drift, stable identity and Apollo
-HID/ViGEmBus/uinput/null backends. The vendored copy in `libs/apollo-input`
+ApolloInput Nova **0.4.0**, a standalone MIT library with a portable gamepad
+model, profiles, compatibility fallback, anti-drift, stable identity, native
+XUSB/XInput Xbox profiles and Apollo HID/ViGEmBus/uinput/null backends. The vendored copy in `libs/apollo-input`
 builds and passes its two tests; the host calls
 `create_compatible_with_identity()` with `pad/<profile>/<globalIndex>`. The Apollo HID backend uses the native UMDF2 + VHF driver,
 supports all built-in profiles (PS5 is native; Xbox/Switch/Steam use

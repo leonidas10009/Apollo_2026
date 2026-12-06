@@ -38,6 +38,13 @@
   children; elevated cleanup returned the machine to 0 Apollo / 0 orphans.
   The elevated suite now has **92 checks** and adds the session-close open-HID
   race plus a crash-style leftover test.
+- **Native Xbox XInput:** Apollo HID driver 0.1.5.6 and ApolloInput 0.4.0 route
+  Xbox 360/One/Series/Elite through the XUSB companion instead of a
+  DirectInput-only HID profile. The selected profile controls the reported
+  VID/PID; `gamepad = xone` reports `045E:02D1`. Driver 0.1.5.6 fixes the XUSB
+  slot index parser so `APOLLO0001` uses index 1. The XUSB client now builds
+  with MinGW by resolving `SwDeviceCreate`/`SwDeviceClose` from `cfgmgr32`.
+  Runtime: pad on slot 1, packets 1→126→251, rumble 117/58 and LED feedback.
 
 ### Web UI
 

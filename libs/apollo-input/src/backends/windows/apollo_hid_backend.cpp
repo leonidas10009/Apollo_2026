@@ -28,6 +28,7 @@
   #include <apollo/hid/profile.hpp>
   #include <apollo/hid/report.hpp>
   #include <apollo/hid/slots.hpp>
+  #include <apollo/hid/xusb360.hpp>
 
   #include <algorithm>
   #include <array>
@@ -37,6 +38,7 @@
   #include <condition_variable>
   #include <cstdint>
   #include <cstdio>
+  #include <cstring>
   #include <memory>
   #include <mutex>
   #include <optional>
@@ -159,6 +161,49 @@ namespace apollo::input::detail {
     }
 
     /**
+     * @brief Whether a profile is served by the native XUSB/XInput companion.
+     *
+     * Xbox profiles always take this path so games and emulators that require
+     * XInput receive a real XInput pad. Other families keep their native HID
+     * profiles.
+     *
+     * @param profile ApolloInput profile.
+     * @return True for Xbox 360/One/Series/Elite.
+     */
+    bool is_xusb_profile(Profile profile) {
+      switch (profile) {
+        case Profile::xbox_360:
+        case Profile::xbox_one:
+        case Profile::xbox_series:
+        case Profile::xbox_elite:
+          return true;
+        default:
+          return false;
+      }
+    }
+
+    /**
+     * @brief XUSB identity reported for one Xbox profile.
+     *
+     * @param profile Xbox profile.
+     * @return Packed VID/PID; zero uses the companion default 045E:028E.
+     */
+    std::uint32_t xusb_identity(Profile profile) {
+      switch (profile) {
+        case Profile::xbox_360:
+          return APOLLO_XUSB_IDENTITY(0x045E, 0x028E);
+        case Profile::xbox_one:
+          return APOLLO_XUSB_IDENTITY(0x045E, 0x02D1);
+        case Profile::xbox_series:
+          return APOLLO_XUSB_IDENTITY(0x045E, 0x0B12);
+        case Profile::xbox_elite:
+          return APOLLO_XUSB_IDENTITY(0x045E, 0x0B00);
+        default:
+          return 0;
+      }
+    }
+
+    /**
      * @brief Translate the ApolloInput button mask to the Apollo HID mask.
      *
      * @param buttons ApolloInput button bit mask.
@@ -276,6 +321,55 @@ namespace apollo::input::detail {
       std::array<std::uint8_t, 16> serial {};
       std::copy(text.begin(), text.end(), serial.begin());
       return serial;
+    }
+
+    /**
+     * @brief Check whether an XInput slot is free before creating an XUSB pad.
+     *
+     * XUSB slots are global. A physical Xbox 360 pad, ViGEmBus or another
+     * virtual XUSB product may already occupy one. Resolve XInput dynamically
+     * so the library keeps no Link dependency on xinput.
+     *
+     * @param index XInput slot.
+     * @return True when the slot is free or the XInput API is unavailable.
+     */
+    template<typename T>
+    T load_proc(HMODULE module, const char *name) {
+      const auto proc = GetProcAddress(module, name);
+      T result {};
+      static_assert(sizeof(result) == sizeof(proc));
+      std::memcpy(&result, &proc, sizeof(result));
+      return result;
+    }
+
+    bool xinput_slot_free(std::uint32_t index) {
+      using XInputGetStateFn = DWORD (WINAPI *)(DWORD, void *);
+      static const auto get_state = [] {
+        const auto module = LoadLibraryW(L"xinput1_4.dll");
+        if (module == nullptr) {
+          return static_cast<XInputGetStateFn>(nullptr);
+        }
+        return load_proc<XInputGetStateFn>(module, "XInputGetState");
+      }();
+
+      if (get_state == nullptr) {
+        return true;
+      }
+
+      struct XInputState {
+        DWORD packet_number;
+        struct {
+          WORD buttons;
+          BYTE left_trigger;
+          BYTE right_trigger;
+          SHORT thumb_lx;
+          SHORT thumb_ly;
+          SHORT thumb_rx;
+          SHORT thumb_ry;
+        } gamepad;
+      } state {};
+
+      return get_state(index, &state) == ERROR_DEVICE_NOT_CONNECTED;
     }
 
     /**
@@ -578,6 +672,159 @@ namespace apollo::input::detail {
     };
 
     /**
+     * @brief One virtual Xbox 360 pad backed by the XUSB companion.
+     *
+     * XUSB is the native XInput path: unlike the HID Xbox profiles, it answers
+     * XInputGetState and is visible to XInput-only games and emulators.
+     */
+    class ApolloXusbDevice final: public Device {
+    public:
+      /**
+       * @brief Construct an XUSB-backed device.
+       *
+       * @param pad Created XUSB pad.
+       * @param info Public device information.
+       */
+      ApolloXusbDevice(hid::Xusb360Pad pad, DeviceInfo info):
+          pad_(std::move(pad)),
+          info_(std::move(info)) {
+        feedback_thread_ = std::thread(&ApolloXusbDevice::feedback_loop, this);
+      }
+
+      ~ApolloXusbDevice() override {
+        disconnect();
+      }
+
+      ApolloXusbDevice(const ApolloXusbDevice &) = delete;
+      ApolloXusbDevice &operator=(const ApolloXusbDevice &) = delete;
+
+      const DeviceInfo &info() const override {
+        return info_;
+      }
+
+      bool connected() const override {
+        return connected_.load(std::memory_order_relaxed);
+      }
+
+      bool update(const GamepadState &state) override {
+        if (!connected()) {
+          return false;
+        }
+
+        auto sanitized = state;
+        AnalogDeadzone deadzone;
+        {
+          std::lock_guard lock(state_mutex_);
+          deadzone = deadzone_;
+        }
+        sanitize_gamepad_state(sanitized, deadzone);
+
+        std::lock_guard io_lock(io_mutex_);
+        hid::Error error = hid::Error::none;
+        return pad_.submit(to_hid_state(sanitized), &error);
+      }
+
+      void set_deadzone(const AnalogDeadzone &deadzone) override {
+        std::lock_guard lock(state_mutex_);
+        deadzone_ = deadzone;
+      }
+
+      void set_feedback_callback(FeedbackCallback callback) override {
+        {
+          std::lock_guard lock(feedback_mutex_);
+          feedback_ = std::move(callback);
+        }
+        feedback_cv_.notify_all();
+      }
+
+      void disconnect() override {
+        if (!connected_.exchange(false)) {
+          return;
+        }
+
+        {
+          std::lock_guard lock(feedback_mutex_);
+          feedback_running_ = false;
+        }
+        feedback_cv_.notify_all();
+        if (feedback_thread_.joinable()) {
+          feedback_thread_.join();
+        }
+
+        std::lock_guard io_lock(io_mutex_);
+        pad_.close();
+      }
+
+    private:
+      /**
+       * @brief Poll XUSB rumble/player-LED feedback and invoke the callback.
+       */
+      void feedback_loop() {
+        std::unique_lock lock(feedback_mutex_);
+        while (feedback_running_) {
+          if (!feedback_) {
+            feedback_cv_.wait(lock, [this] {
+              return !feedback_running_ || static_cast<bool>(feedback_);
+            });
+            continue;
+          }
+
+          auto callback = feedback_;
+          lock.unlock();
+          poll_feedback(callback);
+          lock.lock();
+          feedback_cv_.wait_for(lock, std::chrono::milliseconds(FEEDBACK_POLL_INTERVAL_MS), [this] {
+            return !feedback_running_;
+          });
+        }
+      }
+
+      /**
+       * @brief Read one pending XUSB output block and translate it.
+       *
+       * @param callback Callback copied by the feedback loop.
+       */
+      void poll_feedback(const FeedbackCallback &callback) {
+        hid::Error error = hid::Error::none;
+        std::optional<hid::Feedback> output;
+        {
+          std::lock_guard io_lock(io_mutex_);
+          output = pad_.read_feedback(&error);
+        }
+        if (!output) {
+          return;
+        }
+
+        if (output->rumble) {
+          Feedback rumble;
+          rumble.type = FeedbackType::rumble;
+          rumble.low_frequency = static_cast<std::uint16_t>(output->low_frequency_rumble) * 257U;
+          rumble.high_frequency = static_cast<std::uint16_t>(output->high_frequency_rumble) * 257U;
+          callback(rumble);
+        }
+
+        if (output->player_leds_valid) {
+          Feedback led;
+          led.type = FeedbackType::led;
+          led.player_leds = output->player_leds;
+          callback(led);
+        }
+      }
+
+      hid::Xusb360Pad pad_;  ///< XUSB shared section and software device.
+      DeviceInfo info_;  ///< Public device information.
+      std::atomic<bool> connected_ {true};  ///< Lifecycle state.
+      std::mutex io_mutex_;  ///< Serializes submit/read/close.
+      std::mutex state_mutex_;  ///< Protects deadzone_.
+      AnalogDeadzone deadzone_ {};  ///< Analog filter configuration.
+      std::mutex feedback_mutex_;  ///< Protects callback and worker flags.
+      std::condition_variable feedback_cv_;  ///< Wakes the feedback worker.
+      FeedbackCallback feedback_;  ///< User callback.
+      bool feedback_running_ {true};  ///< Worker lifecycle flag.
+      std::thread feedback_thread_;  ///< Output polling thread.
+    };
+
+    /**
      * @brief Apollo HID backend factory.
      */
     class ApolloHidBackend final: public Backend {
@@ -632,10 +879,64 @@ namespace apollo::input::detail {
         return create_with_identity(profile, name, {}, error);
       }
 
+      /**
+       * @brief Create an Xbox pad through the native XUSB companion.
+       *
+       * @param profile Xbox profile that selects the reported identity.
+       * @param name Device name.
+       * @param error Optional failure reason.
+       * @return Device, or null when no XInput slot/companion is available.
+       */
+      std::unique_ptr<Device> create_xusb360(Profile profile,
+                                             const std::string &name,
+                                             std::string *error) {
+        std::lock_guard create_lock(create_mutex_);
+
+        if (!ensure_supported_driver(error)) {
+          return nullptr;
+        }
+
+        hid::Error last_error = hid::Error::none;
+        for (std::uint32_t index = 0; index < APOLLO_XUSB360_MAX_PADS; ++index) {
+          if (!xinput_slot_free(index)) {
+            continue;
+          }
+
+          auto pad = hid::Xusb360Pad::create(index, &last_error, xusb_identity(profile));
+          if (pad) {
+            DeviceInfo info;
+            info.profile = profile;
+            // The companion provides rumble/player LEDs; trigger rumble,
+            // battery and paddles are not part of the XUSB contract.
+            info.capabilities = profile_capabilities(Profile::xbox_360);
+            info.name = name;
+            if (error) {
+              error->clear();
+            }
+            return std::make_unique<ApolloXusbDevice>(std::move(*pad), std::move(info));
+          }
+
+          if (last_error != hid::Error::slot_in_use) {
+            break;
+          }
+        }
+
+        if (error) {
+          *error = last_error == hid::Error::none
+            ? "Apollo XUSB: all XInput slots are occupied"
+            : std::string {"Apollo XUSB: "} + std::string {hid::error_message(last_error)};
+        }
+        return nullptr;
+      }
+
       std::unique_ptr<Device> create_with_identity(Profile profile,
                                                    const std::string &name,
                                                    const std::string &identity_key,
                                                    std::string *error) override {
+        if (is_xusb_profile(profile)) {
+          return create_xusb360(profile, name, error);
+        }
+
         const auto hid_profile = to_hid_profile(profile);
         if (!hid_profile) {
           if (error) {
@@ -713,6 +1014,11 @@ namespace apollo::input::detail {
           if (const auto mapped = to_input_profile(profile.profile)) {
             profiles.push_back(*mapped);
           }
+        }
+        // Xbox 360 is not a VHF HID profile: it is served by the XUSB
+        // companion and XInput. Expose it explicitly.
+        if (std::find(profiles.begin(), profiles.end(), Profile::xbox_360) == profiles.end()) {
+          profiles.push_back(Profile::xbox_360);
         }
         return profiles;
       }

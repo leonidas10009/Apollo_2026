@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0 — 2026-12-06
+
+- Xbox 360/One/Series/Elite now create a native XUSB/XInput pad through the
+  Apollo HID companion instead of an HID-only DirectInput profile. Games and
+  emulators that require XInput see a real controller.
+- The XUSB client is built with MinGW and MSVC: `SwDeviceCreate`/`SwDeviceClose`
+  are resolved dynamically from `cfgmgr32.dll`, so the Apollo host can embed
+  the source without an MSVC-only import library.
+- The XUSB companion accepts an optional packed VID/PID identity. The selected
+  Xbox profile controls the reported identity (360: `045E:028E`, One:
+  `045E:02D1`, Series: `045E:0B12`, Elite: `045E:0B00`).
+- The backend skips XInput slots already occupied by a physical pad or ViGEmBus
+  and exposes Xbox 360 in `supported_profiles()`.
+- Fixed the companion slot index parser: `APOLLO0001` now maps to index 1
+  instead of collapsing every instance to index 0.
+
 ## 0.3.3 — 2026-12-06
 
 - Added `Backend::reap_stale_devices()` with a `ReapResult` summary. The

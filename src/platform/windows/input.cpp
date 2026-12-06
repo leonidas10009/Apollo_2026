@@ -651,7 +651,7 @@ namespace platf {
   apollo::input::Profile apollo_profile(const gamepad_arrival_t &metadata) {
     if (config::input.gamepad != "auto"sv) {
       apollo::input::Profile configured;
-      if (apollo::input::profile_from_string(config::input.gamepad, configured) && configured != apollo::input::Profile::xbox_360) {
+      if (apollo::input::profile_from_string(config::input.gamepad, configured)) {
         return configured;
       }
     }
@@ -683,6 +683,23 @@ namespace platf {
       description.family = apollo::input::ControllerFamily::playstation;
     }
     return apollo::input::recommended_profile(description);
+  }
+
+  /**
+   * @brief Whether an ApolloInput profile uses the native XUSB/XInput path.
+   * @param profile ApolloInput profile.
+   * @return True for Xbox 360/One/Series/Elite.
+   */
+  bool apollo_profile_is_xusb(apollo::input::Profile profile) {
+    switch (profile) {
+      case apollo::input::Profile::xbox_360:
+      case apollo::input::Profile::xbox_one:
+      case apollo::input::Profile::xbox_series:
+      case apollo::input::Profile::xbox_elite:
+        return true;
+      default:
+        return false;
+    }
   }
 
   /**
@@ -958,8 +975,19 @@ namespace platf {
       const auto profile = apollo_profile(metadata);
       const auto identity_key = std::string {"pad/"} + apollo::input::to_string(profile) + "/" +
                                 std::to_string(id.globalIndex);
-      slot.device = raw->apollohid->create_compatible_with_identity(
-        profile, "Apollo Stream Controller", identity_key, &error);
+      BOOST_LOG(info) << "Apollo HID gamepad "sv << id.globalIndex << " profile "sv
+                      << apollo_profile_name(profile)
+                      << (apollo_profile_is_xusb(profile) ? " via XUSB/XInput"sv : " via HID"sv);
+      // Xbox profiles use the native XUSB/XInput path. Do not fall back to a
+      // HID profile: an emulator that asks for XInput would silently receive a
+      // DirectInput pad again.
+      if (apollo_profile_is_xusb(profile)) {
+        slot.device = raw->apollohid->create_with_identity(
+          profile, "Apollo Stream Controller", identity_key, &error);
+      } else {
+        slot.device = raw->apollohid->create_compatible_with_identity(
+          profile, "Apollo Stream Controller", identity_key, &error);
+      }
       if (!slot.device) {
         BOOST_LOG(warning) << "Apollo HID could not create gamepad "sv << id.globalIndex << ": "sv << error;
         return -1;

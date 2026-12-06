@@ -46,7 +46,7 @@ currently published to NPM; `npm pack` from the repository root produces it loca
 
 #### Reusable input library
 
-`libs/apollo-input` is ApolloInput Nova **0.3.3**, a standalone MIT C++ library for
+`libs/apollo-input` is ApolloInput Nova **0.4.0**, a standalone MIT C++ library for
 virtual gamepads. It includes the Apollo HID (UMDF2 + VHF) backend as well as
 ViGEmBus, uinput and null. On Windows, Apollo links this library into the host
 and enables Apollo HID; to build the standalone library and its own diagnostics:

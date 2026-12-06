@@ -201,9 +201,6 @@ watch(
     if (props.platform === 'windows' && gamepadDriver === 'vigembus' && !vigembusGamepads.has(config.value.gamepad)) {
       config.value.gamepad = 'auto'
     }
-    if (props.platform === 'windows' && gamepadDriver === 'apollohid' && config.value.gamepad === 'x360') {
-      config.value.gamepad = 'auto'
-    }
     if (props.platform === 'windows' && gamepadDriver !== 'apollohid' && apollohidGamepads.has(config.value.gamepad)) {
       config.value.gamepad = 'auto'
     }
@@ -272,7 +269,7 @@ watch(
         <option value="auto">{{ $t('_common.auto') }}</option>
 
         <option v-if="!vigembusOnly" value="generic">{{ $t("config.gamepad_generic") }}</option>
-        <option v-if="!apollohidOnly" value="x360">{{ $t('config.gamepad_x360') }}</option>
+        <option value="x360">{{ $t('config.gamepad_x360') }}</option>
         <option v-if="!vigembusOnly && !apollohidOnly" value="xone">{{ $t("config.gamepad_xone") }}</option>
         <option v-if="!vigembusOnly && !apollohidOnly" value="xseries">{{ $t("config.gamepad_xseries") }}</option>
         <option v-if="apollohidOnly" value="xone">{{ $t("config.gamepad_xone") }}</option>

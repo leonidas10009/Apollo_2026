@@ -469,6 +469,7 @@ namespace {
       const auto profiles = backend->supported_profiles();
       CHECK(std::find(profiles.begin(), profiles.end(), apollo::input::Profile::generic) != profiles.end());
       CHECK(std::find(profiles.begin(), profiles.end(), apollo::input::Profile::dualshock4) != profiles.end());
+      CHECK(std::find(profiles.begin(), profiles.end(), apollo::input::Profile::xbox_360) != profiles.end());
     }
   }
 
