@@ -1,0 +1,109 @@
+;
+; Apollo HID UMDF2 driver package.
+;
+; One package, two UMDF services:
+;   - apollohid_umdf: VHF HID virtual controllers (ROOT\APOLLO_HID).
+;   - apollo_xusb360: XUSB/XInput companion (ROOT\APOLLO_XUSB360).
+;
+; Windows still creates a separate device stack for each function (HID and
+; XUSB), but both are installed from this single INF/CAT and a single setup
+; action. The XUSB devices are created on demand by Xusb360Pad.
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%ManufacturerName%
+DriverVer = 12/06/2026,0.1.5.8
+CatalogFile=apollohid.cat
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=ApolloHid,NTamd64.10.0...19041
+
+[ApolloHid.NTamd64.10.0...19041]
+%DeviceName%=ApolloHidInstall,ROOT\APOLLO_HID
+%XusbDeviceName%=ApolloXusbInstall,ROOT\APOLLO_XUSB360
+
+[ApolloHidInstall.NT]
+CopyFiles=UmDriverCopy
+Include=wudfrd.inf
+Needs=WUDFRD.NT
+
+[ApolloHidInstall.NT.HW]
+AddReg=ApolloHidInstall_AddReg
+Include=wudfrd.inf
+Needs=WUDFRD.NT.HW
+
+[ApolloHidInstall_AddReg]
+HKR,,"LowerFilters",0x00010008,"vhf"
+HKR,,VhfMode,0x00010001,0x1
+
+
+[ApolloHidInstall.NT.Services]
+Include=wudfrd.inf
+Needs=WUDFRD.NT.Services
+
+[ApolloHidInstall.NT.Wdf]
+UmdfService=apollohid_umdf,ApolloHidUmdfInstall
+UmdfServiceOrder=apollohid_umdf
+UmdfHostProcessSharing=ProcessSharingDisabled
+UmdfHostPriority=PriorityHigh
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+
+[ApolloXusbInstall.NT]
+CopyFiles=UmDriverCopy
+Include=wudfrd.inf
+Needs=WUDFRD.NT
+
+[ApolloXusbInstall.NT.HW]
+AddReg=ApolloXusbInstall_AddReg
+Include=wudfrd.inf
+Needs=WUDFRD.NT.HW
+
+[ApolloXusbInstall_AddReg]
+HKR,,"XusbMode",0x00010001,1
+HKR,,"UpperFilters",0x00010008,"xinputhid"
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GA;;;WD)"
+
+[ApolloXusbInstall.NT.Services]
+Include=wudfrd.inf
+Needs=WUDFRD.NT.Services
+
+[ApolloXusbInstall.NT.Wdf]
+UmdfService=apollo_xusb360,ApolloXusbUmdfInstall
+UmdfServiceOrder=apollo_xusb360
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfFileObjectPolicy=AllowNullAndUnknownFileObjects
+UmdfMethodNeitherAction=Copy
+UmdfFsContextUsePolicy=CanUseFsContext2
+UmdfHostProcessSharing=ProcessSharingDisabled
+UmdfHostPriority=PriorityHigh
+
+[UmDriverCopy]
+apollohid_umdf.dll
+apollo_xusb360.dll
+
+[ApolloHidUmdfInstall]
+UmdfLibraryVersion=2.23
+ServiceBinary=%13%\apollohid_umdf.dll
+
+[ApolloXusbUmdfInstall]
+UmdfLibraryVersion=2.23
+ServiceBinary=%13%\apollo_xusb360.dll
+
+[DestinationDirs]
+UmDriverCopy=13
+
+[SourceDisksNames]
+1=%DiskName%,,,
+
+[SourceDisksFiles]
+apollohid_umdf.dll=1
+apollo_xusb360.dll=1
+
+[Strings]
+ManufacturerName="Apollo HID"
+DeviceName="Apollo HID Virtual Gamepad"
+XusbDeviceName="Apollo XUSB 360 Companion"
+DiskName="Apollo HID Driver"

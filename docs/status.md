@@ -58,8 +58,16 @@ installer are unsigned.
 > `apollo.exe.bak-before-y-axis-fix-20261204-011847` is truncated at
 > 108.774.420 B and must not be used for rollback. A 1.0.5 release is pending
 > validation of the emulator/game stick direction. The host binary statically
-> links Apollo HID client/core code from the private sibling checkout. The UMDF2
-> driver package is not included; install Apollo HID 0.1.5.5 or newer separately.
+> links Apollo HID client/core code from the private sibling checkout. At the
+> time of this hotfix the UMDF2 driver package was not included; install Apollo
+> HID 0.1.5.5 or newer separately.
+
+> **Installer bundle (2026-12-06):** the current CPack build includes the Apollo
+> HID **0.1.5.8** UMDF2 package as the optional **Apollo HID Gamepad** component
+> (`src_assets/windows/drivers/apollohid`). The installer imports the
+> self-signed certificate and creates `ROOT\APOLLO_HID`; the package can still
+> be installed separately. The new installer is unsigned and has not been
+> published yet.
 
 > **Unreleased Web UI/Input (2026-12-04):** this machine is configured with
 > `gamepad_driver = apollohid`; the service is running and the 0.1.5.5 driver is

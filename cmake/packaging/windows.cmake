@@ -38,6 +38,30 @@ install(DIRECTORY "${SUDOVDA_DRIVER_DIR}"
         DESTINATION "drivers"
         COMPONENT sudovda)
 
+# Apollo HID (optional free gamepad backend). The package is self-signed for
+# now; install.bat trusts the bundled certificate before creating the
+# root-enumerated device. Replace it with a SignPath/OV-signed package before
+# broad public distribution.
+set(APOLLOHID_DRIVER_DIR "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/drivers/apollohid")
+foreach(APOLLOHID_REQUIRED_FILE
+        "apollohid.inf"
+        "apollohid_umdf.dll"
+        "apollo_xusb360.dll"
+        "apollohid.cat"
+        "apollohid-dev.cer"
+        "nefconc.exe"
+        "install.bat"
+        "uninstall.bat")
+    if(NOT EXISTS "${APOLLOHID_DRIVER_DIR}/${APOLLOHID_REQUIRED_FILE}")
+        message(FATAL_ERROR
+                "Missing Apollo HID package file: ${APOLLOHID_DRIVER_DIR}/${APOLLOHID_REQUIRED_FILE}. "
+                "See src_assets/windows/drivers/apollohid/README.md for provenance and hashes.")
+    endif()
+endforeach()
+install(DIRECTORY "${APOLLOHID_DRIVER_DIR}"
+        DESTINATION "drivers"
+        COMPONENT apollohid)
+
 # Mandatory scripts
 install(FILES
         "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/sunshine-setup.ps1"
@@ -121,6 +145,12 @@ set(CPACK_COMPONENT_SUDOVDA_DISPLAY_NAME "SudoVDA")
 set(CPACK_COMPONENT_SUDOVDA_DESCRIPTION "Driver required for Virtual Display to function.")
 set(CPACK_COMPONENT_SUDOVDA_GROUP "Drivers")
 set(CPACK_COMPONENT_SUDOVDA_REQUIRED true)
+
+# Apollo HID gamepad driver
+set(CPACK_COMPONENT_APOLLOHID_DISPLAY_NAME "Apollo HID Gamepad")
+set(CPACK_COMPONENT_APOLLOHID_DESCRIPTION
+        "Optional free virtual gamepad driver (UMDF2 + VHF). Installs a self-signed certificate into the local machine trusted stores.")
+set(CPACK_COMPONENT_APOLLOHID_GROUP "Drivers")
 
 # audio tool
 set(CPACK_COMPONENT_AUDIO_DISPLAY_NAME "audio-info")

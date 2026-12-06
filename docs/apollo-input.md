@@ -195,8 +195,9 @@ the sibling `apollo HID` checkout or accepts `APOLLO_INPUT_APOLLO_HID_DIR`. That
 source tree is private and is not included in this repository, so a standalone
 clone disables this optional backend unless the path is supplied. When enabled,
 the backend compiles the client/core sources into `libapollo-input`, so the
-library archive needs no separate Apollo HID client library. The UMDF2 driver
-package remains a separate installation.
+library archive needs no separate Apollo HID client library. The Windows
+installer bundles the UMDF2 driver package as the optional **Apollo HID
+Gamepad** component; the package can also be installed separately.
 
 The host maps Moonlight buttons, axes, triggers, touchpad and motion events to
 ApolloInput devices and routes rumble/LED feedback back to the client. Battery

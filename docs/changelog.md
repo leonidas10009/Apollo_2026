@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Windows packaging
+
+- **Apollo HID driver bundle:** the NSIS installer now ships the 0.1.5.8 UMDF2
+  package as the optional **Apollo HID Gamepad** component. `install.bat`
+  imports the bundled self-signed certificate, creates `ROOT\APOLLO_HID` with
+  `nefconc`, and the uninstaller removes both Apollo devnodes and the published
+  package. The package can still be installed separately.
+
 ### Input
 
 - Fixed inverted Y axes on Apollo HID virtual gamepads. Sunshine/Moonlight sends
