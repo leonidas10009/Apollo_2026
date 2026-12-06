@@ -661,7 +661,9 @@ and enter its device name in the [audio_sink](configuration.md#audio_sink) field
 > Gamepads are not currently supported.
 
 ### Windows
-Apollo supports two virtual gamepad backends on Windows. You can install the
+Apollo supports three virtual gamepad paths on Windows. The free **Apollo HID** backend uses the UMDF2 + VHF driver
+bundled by the installer and exposes generic, DualShock 4, DualSense/Edge, Xbox 360/One/Series/Elite (XUSB/XInput),
+Switch Pro and Steam Controller/Deck profiles. You can install the
 [Virtual HID Broker](https://github.com/LizardByte/libvirtualhid/releases/latest) separately as an optional paid upgrade.
 Its Windows package includes a broker service and user-mode driver for a Raw Input keyboard and mouse plus full virtual
 gamepad support. ViGEmBus remains available as a limited alternative for Xbox 360 and DualShock 4 gamepads, but it has reached end of life and is not bundled by Apollo.
@@ -675,7 +677,8 @@ gamepad support. ViGEmBus remains available as a limited alternative for Xbox 36
 
 > [!NOTE]
 > The Apollo Windows installer bundles the complete SudoVDA driver package for
-> virtual displays. It does not bundle ViGEmBus or the Virtual HID Broker:
+> virtual displays and the Apollo HID gamepad driver as the optional **Apollo HID
+> Gamepad** component. It does not bundle ViGEmBus or the Virtual HID Broker:
 > ViGEmBus is end-of-life, and the broker is a separate licensed download.
 > The broker and its user-mode driver are distributed under the LizardByte
 > Source-Available License 1.0, which does not permit redistribution, so Apollo

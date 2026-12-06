@@ -1,16 +1,16 @@
 # Integración ApolloInput Nova en el host Apollo
 
-> Estado actualizado: **2026-12-04**. Este documento describe el backend del host Windows; no implica cambios necesarios en Artemis ni Artemis TV.
+> Estado actualizado: **2026-12-06**. Este documento describe el backend del host Windows; no implica cambios necesarios en Artemis ni Artemis TV.
 
 ## Estado
 
-ApolloInput Nova 0.3.0 está enlazado desde `libs/apollo-input` en el build Windows y Apollo HID está disponible como backend explícito:
+ApolloInput Nova 0.4.0 está enlazado desde `libs/apollo-input` en el build Windows y Apollo HID está disponible como backend explícito:
 
 ```ini
 gamepad_driver = apollohid
 ```
 
-La selección es opt-in y no altera `gamepad_driver = all`. Los backends Virtual HID Broker y ViGEmBus mantienen sus rutas existentes. La opción requiere Apollo HID 0.1.0.6 o posterior (protocolo 2); la versión validada en este equipo es 0.1.5.4 (protocolo 3). CMake incorpora las fuentes de cliente del checkout hermano `apollo HID` cuando está disponible.
+La selección es opt-in y no altera `gamepad_driver = all`. Los backends Virtual HID Broker y ViGEmBus mantienen sus rutas existentes. La opción requiere Apollo HID 0.1.0.6 o posterior (protocolo 2); la versión validada en este equipo es 0.1.5.8 (protocolo 3), incluida como componente opcional **Apollo HID Gamepad** en el instalador NSIS de Apollo. CMake incorpora las fuentes de cliente del checkout hermano `apollo HID` cuando está disponible.
 
 En este equipo `gamepad_driver = apollohid` está configurado y el servicio está desplegado. La Web UI muestra descripciones y perfiles dinámicos por backend en los 22 idiomas soportados, y el aviso de pago de Virtual HID Broker se suprime cuando Apollo HID está seleccionado.
 

@@ -77,7 +77,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, player LEDs; up to 8 independent pads. DS5 touchpad/IMU/battery use compatibility offsets, not the native layout. Xbox profiles use the **XUSB/XInput companion**; the 17-byte HID profiles are diagnostic | Apollo HID driver 0.1.5.8 (protocol 3) |
+| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox uses native XUSB/XInput | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite use the **XUSB/XInput companion**; the 17-byte HID profiles are diagnostic | Apollo HID driver 0.1.5.8 (protocol 3) |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -86,8 +86,8 @@ Apollo HID is the native UMDF2 + VHF backend. It creates one control handle per
 virtual device, so controllers are isolated per file object and closing one
 device never removes another. Slots are scoped to the handle and `AUTO_SLOT`
 lets the driver choose the lowest free slot. DS4 uses the 64-byte PlayStation
-layout; DS5 uses a DS4-style compatibility layout, not the native DualSense
-layout. Switch and Steam use compatibility HID descriptors. **Xbox
+layout; DS5 uses the native DualSense layout (USB report `0x01`, BT `0x31`,
+feature reports). Switch and Steam use compatibility HID descriptors. **Xbox
 360/One/Series/Elite use the XUSB/XInput companion** (`apollohid_xusb`); their
 17-byte HID profiles remain diagnostic. The backend is selected explicitly with
 `BackendKind::apollo_hid`; the Apollo host selects it when
@@ -329,10 +329,10 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
 1. Linux uinput cannot expose IMU, touchpad contacts, battery or LEDs.
 2. ViGEmBus cannot create Xbox One/Series, DualSense, Switch Pro or Steam
    profiles, nor adaptive triggers or paddles.
-3. Apollo HID advanced profiles (DS5, Xbox, Switch, Steam) use compatibility
-   HID descriptors; bit-exact vendor descriptors and Steam validation are
-   pending.
-4. Apollo HID output reports are polled; an asynchronous read is not implemented.
+3. Apollo HID: DualSense is native, Xbox uses the XUSB/XInput companion and
+   Switch/Steam use compatibility HID descriptors; Steam validation is pending.
+4. Apollo HID feedback uses asynchronous `WAIT_OUTPUT` on protocol 3; older
+   drivers without it remain on 8 ms polling.
 5. The Apollo host selects `ApolloHidBackend` with `gamepad_driver = apollohid`;
    game, Steam and broader hardware validation remain pending.
 6. Steam dual touchpads are collapsed into one logical touchpad.
@@ -344,14 +344,15 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
 
 1. **ApolloInput Nova 0.2.0**: profile model, aliases, recommendation, fallback,
    profile-aware uinput, ViGEm capability reporting. *(done)*
-2. **ApolloInput Nova 0.3.0**: Apollo HID backend, one client handle per device,
-   DS4 touchpad/IMU/battery/feedback, explicit backend selection. *(current)*
+2. **ApolloInput Nova 0.4.0**: Apollo HID backend, one client handle per device,
+   DS4 touchpad/IMU/battery/feedback, stable identity, XUSB/XInput and explicit
+   backend selection. *(current)*
 3. **Apollo host integration**: explicit `gamepad_driver = apollohid`, per-profile
    selection and per-device host input/feedback lifecycle. *(implemented; hardware
    validation remains)*
-4. **Advanced Apollo HID profiles**: DualSense, Xbox One/Series, Elite, Edge,
-   Switch Pro, Steam Controller/Deck and paddles. *(implemented as HID profiles;
-   adaptive-trigger forwarding is not available in the host adapter)*
+4. **Advanced Apollo HID profiles**: DualSense native, Xbox 360/One/Series/Elite
+   via XUSB/XInput, Edge, Switch Pro, Steam Controller/Deck and paddles.
+   *(implemented; adaptive-trigger forwarding is wired in the host)*
 5. **Linux UHID backend**: full HID profiles, IMU, touchpad and adaptive triggers.
 6. **macOS IOHID/DriverKit backend**: requires entitlements and notarization.
 7. **Switch 2 / Steam dual-touchpad model**: extend the profile model once the
@@ -372,9 +373,10 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
       with `find_package(apollo-input)` links correctly.
 - [x] Driver version probe rejects 0.1.0.5 without opening a control handle.
 - [x] Profile registry and report encoders for all built-in profiles.
-- [ ] Apollo HID multi-pad test on hardware after installing driver 0.1.5.4.
-- [ ] Validate DS5/Edge, Xbox, Switch Pro and Steam compatibility descriptors.
-- [ ] Apollo host integration hardware test with `gamepad_driver = apollohid`.
+- [x] Apollo HID multi-pad test on hardware (8 generic, 4 DS4; driver 0.1.5.8).
+- [ ] Validate DS5/Edge, Switch Pro and Steam compatibility descriptors.
+- [x] Xbox 360/One/Series/Elite XUSB/XInput path (standalone and Fritchii mapping).
+- [ ] Apollo host integration hardware test with `gamepad_driver = apollohid` in a real game.
 - [ ] Linux uinput test on real hardware (`evtest`, `jstest`, SDL3 testcontroller).
 - [ ] Steam Input recognition for each uinput profile.
 - [ ] DualSense adaptive trigger test on Apollo HID.

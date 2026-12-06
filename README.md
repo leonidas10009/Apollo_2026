@@ -30,8 +30,9 @@ If Apollo 2026 is useful to you, you can [buy me a coffee](https://buymeacoffee.
 - [x] Permission management for clients
 - [x] Built-in update checker with dashboard and tray notifications, plus verified assisted updates on Windows
 - [x] Clipboard sync
-- [x] Windows Apollo HID backend with explicit profile selection. Xbox HID
-  profiles do not expose XInput; ViGEmBus remains available for XInput clients.
+- [x] Windows Apollo HID backend with explicit profile selection. Xbox
+  360/One/Series/Elite use the XUSB/XInput companion; the HID Xbox profiles are
+  diagnostic only.
 - [x] Commands for client connection/disconnection (checkout [Auto pause/resume games](https://github.com/ClassicOldSong/Apollo/wiki/Auto-pause-resume-games))
 - [x] Input only mode
 
@@ -96,8 +97,9 @@ verification.
 - Apollo HID (UMDF2 + VHF) is available as the explicit Windows
   `gamepad_driver = apollohid` option. The Web UI presents Apollo HID as the
   free backend, describes each backend dynamically in all 22 supported locales
-  and suppresses Virtual HID Broker paid notices for Apollo HID. Xbox profiles
-  are HID and do not expose XInput. This release statically links its
+  and suppresses Virtual HID Broker paid notices for Apollo HID. Xbox
+  360/One/Series/Elite use the XUSB companion for XInput. This release
+  statically links its
   client/core from the private sibling `apollo HID` checkout; the Windows
   installer bundles the 0.1.5.8 UMDF2 driver package as the optional
   **Apollo HID Gamepad** component and installs it with `nefconc`. The package

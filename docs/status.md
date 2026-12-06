@@ -1,25 +1,26 @@
 # Apollo 2026 — current status
 
-> Last updated: **2026-12-05**.
+> Last updated: **2026-12-06**.
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
 >
-> **Current machine state (2026-12-06 17:36):** `ApolloService` is
-> **Running / Automatic** (`apollo.exe` PID 28968); ports
-> `47984/47989/47990/48010` are listening and the Web UI on 47990 returns
-> **401** unauthenticated. The Apollo HID driver **0.1.5.6** is installed
-> (`ROOT\SYSTEM\0002 = OK`, `DriverVersion 0.1.5.6`, local self-signed dev
-> certificate) and conformance passed **92/92 + fuzz 5.000**, leaving **0 Apollo
-> phantom devnodes**. **DualSense virtual validated in an emulator and Ghost of
-> Tsushima on 2026-12-05** (user report). The deployed host is the corrected
-> **XUSB/reaper build**, SHA-256 `16E6041D...21C0E9DF`, 238.833.058 B (it still
+> **Current machine state (2026-12-06):** `ApolloService` is
+> **Running / Automatic**; ports `47984/47989/47990/48010` are listening and
+> the Web UI on 47990 returns **401** unauthenticated. The Apollo HID driver
+> **0.1.5.8** is installed (`ROOT\SYSTEM\0001 = OK`, `DriverVersion 0.1.5.8`,
+> local self-signed dev certificate); conformance **92/92 + fuzz 5.000** was
+> run against 0.1.5.7, removed **4 Apollo devnodes + 1 orphan** and left
+> **0 Apollo phantoms**. **DualSense virtual validated in an emulator and Ghost
+> of Tsushima on 2026-12-05** (user report). The deployed host is the corrected
+> **XUSB/reaper build**, SHA-256 `396336D6...7346F3`, 238.844.749 B (it still
 > reports `1.0.4-dirty` because the 1.0.5 version bump is pending), with
-> `gamepad = xone`. **XUSB standalone** works: identity `045E:02D1`, slot 1,
-> packets 1→126→251, rumble 117/58 and LED feedback. **Through the streaming
-> client the emulator still does not see the pad**; the first XUSB binary was
-> linked from stale objects and an old HID Xbox Series pad may remain present
-> until the emulator closes. See the sibling
-> `apollo HID/docs/INCIDENT-EMULATOR-XUSB-2026-12-06.md`. A crash-style HID
+> `gamepad = xone`. **XUSB standalone** works: identity `045E:02E0` for the
+> `xone` profile, `XInputGetState(0)=0` when no physical pad occupies slot 0,
+> packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad.
+> **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; a real emulator/game
+> session and Steam validation remain pending. The A/B swap was the BSP-D8
+> Switch layout, not Apollo. See the sibling
+> `apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`. A crash-style HID
 > ghost (2 Apollo + 1 orphan) was removed by the running service in **30 s**;
 > the dry-run returned 130 non-present, 0 Apollo, 0 orphans.
 
@@ -91,7 +92,7 @@ installer are unsigned.
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-06 17:36) | Apollo HID **0.1.5.6** installed and `OK`; conformance **92/92 + fuzz 5.000**, **12 Apollo devnodes + 0 orphan HID children** removed and **0 remaining**; total non-present 130 (0 VHF, 0 XUSB). `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `16E6041D...21C0E9DF`, 238.833.058 B, reports `1.0.4-dirty`; host suite **971 tests / 957 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02D1`, slot 1, packets 1→126→251, rumble 117/58. **Client/emulator still does not see the pad**; see `apollo HID/docs/INCIDENT-EMULATOR-XUSB-2026-12-06.md`. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending |
+| Current state (2026-12-06) | Apollo HID **0.1.5.8** installed and `OK` (`ROOT\SYSTEM\0001`); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **4 Apollo devnodes + 1 orphan** removed and **0 remaining**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; host suite **971 tests / 957 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
@@ -101,8 +102,8 @@ installer are unsigned.
 
 - `gamepad_driver = apollohid` is a Windows-only explicit backend. It is not
   included in the existing `all` policy. On this machine it is configured in
-  `sunshine.conf`; the service is Running and the 0.1.5.5 driver is installed,
-  so the backend is operational for the deployed 0.3.2 build (still reporting
+  `sunshine.conf`; the service is Running and the 0.1.5.8 driver is installed,
+  so the backend is operational for the deployed 0.4.0 build (still reporting
   `1.0.4-dirty` until the 1.0.5 version bump).
 - ApolloInput Nova **0.4.0** adds `create_with_identity()`,
   `create_compatible_with_identity()`, native Xbox XUSB/XInput profiles and
@@ -118,8 +119,9 @@ installer are unsigned.
 - The Web UI describes the selected backend dynamically, including profile
   support, in all 22 locales. Apollo HID is presented as the free backend and
   Virtual HID Broker paid notices are suppressed for it.
-- Apollo HID profiles are HID devices, not XInput controllers. Use ViGEmBus if
-  XInput compatibility is required.
+- Xbox 360/One/Series/Elite profiles use the Apollo HID XUSB companion and
+  expose XInput; the other profiles are HID devices. ViGEmBus remains a legacy
+  fallback for Xbox 360 and DualShock 4 only.
 - Battery updates are not forwarded by the host adapter. Rumble, LED and raw
   adaptive-trigger feedback are forwarded; the Android TV route is experimental.
   Driver and host hardware validation remain open.
@@ -323,35 +325,40 @@ Apollo crash-loop on `GET /serverinfo`:
 
 ### Apollo HID (native driver, host backend integrated)
 
-- **Current code (2026-12-06):** driver **0.1.5.6 installed and OK**
-  (`ROOT\SYSTEM\0002`, `DriverVersion 0.1.5.6`, local self-signed certificate),
-  client/core **0.7.4**, protocol 3, up to 8 pads. ApolloInput Nova **0.4.0**
+- **Current code (2026-12-06):** driver **0.1.5.8 installed and OK**
+  (`ROOT\SYSTEM\0001`, `DriverVersion 0.1.5.8`, local self-signed certificate),
+  client/core **0.7.5**, protocol 3, up to 8 pads. ApolloInput Nova **0.4.0**
   with stable identity, Xbox XUSB/XInput profiles, client-owned PnP cleanup and
   `reap_stale_devices()` is wired in the host. Xbox 360/One/Series/Elite use the
   native XUSB companion; the selected profile sets the reported VID/PID. The
   host frees a pad, reaps immediately and triggers a one-second retry burst for
   30 s; a 60 s reaper remains as the long-stop. The reaper skips while a
   controller is active and performs one SetupAPI enumeration per pass.
-- **Verification evidence:** Apollo HID CTest **19/19 MSVC** and **17/17
-  MinGW** (2026-12-05); conformance **92/92 + fuzz 5.000** against the installed
-  0.1.5.5 (2026-12-06; 85/85 the day before), with **8 Apollo devnodes + 0
-  orphan children removed** and **0 VHF Apollo/children**. The new checks cover
-  session close with an open game HID and a crash-style raw leftover. On
-  2026-12-06 a non-elevated CTest had left 72 parents + 36 orphans; elevated
-  cleanup returned 130 non-present devnodes and **0 Apollo / 0 orphans**. The
-  conformance tool now skips with exit 77 when not elevated.
+- **Windows installer:** the NSIS package bundles this **0.1.5.8** UMDF2
+  package as the optional **Apollo HID Gamepad** component
+  (`src_assets/windows/drivers/apollohid`). CPack staging and the generated
+  `project.nsi` were verified; a clean-VM install/upgrade/uninstall test is
+  still pending. The package can also be installed separately.
+- **Verification evidence:** Apollo HID CTest **19/19 MSVC** and **18/18
+  MinGW** (2026-12-06); conformance **92/92 + fuzz 5.000** against the installed
+  0.1.5.7, with **4 Apollo devnodes + 1 orphan child removed** and **0 VHF
+  Apollo/children**. 0.1.5.8 is installed and validated with
+  `XInputGetCapabilitiesEx`; the full conformance suite still needs a repeat
+  against 0.1.5.8. The new checks cover session close with an open game HID and
+  a crash-style raw leftover. On 2026-12-06 a non-elevated CTest had left 72
+  parents + 36 orphans; elevated cleanup returned 130 non-present devnodes and
+  **0 Apollo / 0 orphans**. The conformance tool now skips with exit 77 when not
+  elevated.
 - **Host binary:** the corrected XUSB/reaper build is deployed (SHA
-  `16E6041D...21C0E9DF`, 238.833.058 B, reports `1.0.4-dirty`); DualSense/Ghost
+  `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`); DualSense/Ghost
   of Tsushima validated. A crash-style HID ghost (2 Apollo + 1 orphan) was
   removed by the running service in **30 s**, and the dry-run returned 130
-  non-present / 0 Apollo / 0 orphans. **Open P0:** the emulator through the
-  streaming client still does not see the virtual pad. The first XUSB binary was
-  linked from stale objects; the corrected binary is deployed and the next
-  session must close the old HID pad, start fresh and verify the log line
-  `profile xone via XUSB/XInput`. Pending also: real game, DS4/Xbox/Switch/
-  Steam, `joy.cpl`/Steam, feedback detail, 1.000 cycles and signed 1.0.5. Full
-  list in the sibling `apollo HID/docs/PENDING-VALIDATION-2026-12-06.md` and
-  `INCIDENT-EMULATOR-XUSB-2026-12-06.md`.
+  non-present / 0 Apollo / 0 orphans. **Fritchii Player 0** maps the Apollo pad
+  `045E:0B12` and the A/B swap was the BSP-D8 Switch layout. Pending: real
+  emulator/game session, DS4/Xbox/Switch/Steam, `joy.cpl`/Steam, feedback
+  detail, 1.000 cycles and signed 1.0.5. Full list in the sibling
+  `apollo HID/docs/PENDING-VALIDATION-2026-12-06.md` and
+  `INCIDENT-BSP-D8-ABXY-2026-12-06.md`.
 - **Historical (2026-11-29, driver 0.1.2.1):** client/core **0.2.1**, protocol 2;
   9/9 driver/library tests passed at that time. The bullets below are that
   historical evidence, not the current package.
@@ -383,11 +390,12 @@ model, profiles, compatibility fallback, anti-drift, stable identity, native
 XUSB/XInput Xbox profiles and Apollo HID/ViGEmBus/uinput/null backends. The vendored copy in `libs/apollo-input`
 builds and passes its two tests; the host calls
 `create_compatible_with_identity()` with `pad/<profile>/<globalIndex>`. The Apollo HID backend uses the native UMDF2 + VHF driver,
-supports all built-in profiles (PS5 is native; Xbox/Switch/Steam use
-compatibility HID descriptors), and creates one client handle per virtual
-device. **Implemented does not mean native for every profile:** Xbox profiles
-do not expose XInput. See [apollo-input.md](apollo-input.md) and the controller
-compatibility study in [controller-compatibility.md](controller-compatibility.md).
+supports all built-in profiles (PS5 is native; Xbox uses the XUSB/XInput
+companion; Switch/Steam use compatibility HID descriptors), and creates one
+client handle per virtual device. **Implemented does not mean native for every
+profile:** Switch and Steam still use compatibility descriptors. See
+[apollo-input.md](apollo-input.md) and the controller compatibility study in
+[controller-compatibility.md](controller-compatibility.md).
 
 The Apollo streaming host has the ApolloInput precision patch applied:
 
@@ -402,8 +410,8 @@ explicit `gamepad_driver = apollohid` option. The host handles per-slot device
 lifecycle, input state, touch, motion and feedback. The `all` policy still
 selects only Virtual HID Broker and ViGEmBus; Apollo HID remains an explicit
 choice. On this machine the service is running with Apollo HID selected. Game,
-Steam and hardware verification remain outstanding; Xbox profiles remain HID
-and do not expose XInput.
+Steam and hardware verification remain outstanding; Xbox 360/One/Series/Elite
+use the XUSB/XInput companion.
 
 ## Known limitations and open work
 
@@ -411,13 +419,13 @@ and do not expose XInput.
 |---|---|---|
 | High | Real pairing/streaming with Artemis | Firewall/Private network, credentials, PIN/OTP, video/audio/input, close session |
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
-| High | NSIS installer on a clean machine | Install, upgrade, uninstall, SudoVDA |
+| High | NSIS installer on a clean machine | Install, upgrade, uninstall, SudoVDA and the optional Apollo HID component |
 | Medium | Virtual HID Broker license | Only needed when that backend is selected; Apollo HID covers extended profiles for free |
 | Medium | Code signing | `.exe` and installer are unsigned |
 | Medium | End-to-end power actions from Artemis | Test `/servercmd` with a paired device and `server_cmd`; verify shutdown, restart and cancel |
 | Medium | Apollo HID host hardware validation | Verify buttons, axes, feedback, touch/motion and clean disconnect with the installed driver; currently not covered by host CTest |
-| High | Native DualSense (PS5) profile | Current DS5 is a compatibility HID: DS4 offsets, no BT `0x31`, approximate adaptive triggers. See `apollo HID/docs/AUDIT-2026-11-29.md` |
-| Medium | Xbox XInput through Apollo HID | Xbox profiles are HID, not XUSB/XInput (`XInputGetState` = 1167). Keep ViGEmBus or build an XUSB companion |
+| Medium | DualSense/Edge game validation | Native USB `0x01` (64 B), BT `0x31` and feature reports are implemented; touchpad/IMU/adaptive-trigger validation in a real game remains pending |
+| Medium | Xbox XInput through Apollo HID | Native XUSB/XInput companion implemented and validated standalone; Fritchii maps the virtual pad. Real game/Steam validation remains pending |
 | Medium | Driver source control and CI | `apollo HID` has its own Git repository and CI workflows; production ACL, signing and hardware cleanup remain open |
 | Medium | Native CI + release automation | Native Windows CTest runs on `main`/manual dispatch; signed release automation is still manual |
 | Low | macOS `vt_software` | Not tested on macOS hardware |

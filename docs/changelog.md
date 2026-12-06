@@ -21,7 +21,7 @@
   raw 11-byte left/right trigger blocks and the valid mask, forwards the
   `0x05` off effect and sends them through `set_adaptive_triggers`. Zero-motor
   rumble reports are forwarded as explicit stops. ApolloInput Nova is now
-  `0.3.2`.
+  `0.4.0`.
 - **Stable Apollo HID identity:** ApolloInput 0.3.2 adds
   `create_with_identity()` and `create_compatible_with_identity()`. The host
   passes `pad/<profile>/<globalIndex>` from `alloc_gamepad()`, so the Windows
@@ -34,8 +34,8 @@
   of the service reaps leftovers from a crash or forced kill. This is the
   root-cause fix; the manual cleanup script remains only as recovery. Validation
   with the installed driver and 1.000 cycles is pending.
-- **Session-end and periodic reaper:** Apollo HID client 0.7.4 and ApolloInput
-  0.3.3 add `reap_stale_devnodes()` / `Backend::reap_stale_devices()`. The host
+- **Session-end and periodic reaper:** Apollo HID client 0.7.5 and ApolloInput
+  0.4.0 add `reap_stale_devnodes()` / `Backend::reap_stale_devices()`. The host
   attempts a cleanup immediately when a virtual pad is freed, triggers a
   one-second retry burst for 30 s, and keeps a 60 s reaper as the long-stop.
   The reaper skips while `active_apollo_gamepads > 0` and performs a single
@@ -46,13 +46,15 @@
   children; elevated cleanup returned the machine to 0 Apollo / 0 orphans.
   The elevated suite now has **92 checks** and adds the session-close open-HID
   race plus a crash-style leftover test.
-- **Native Xbox XInput:** Apollo HID driver 0.1.5.6 and ApolloInput 0.4.0 route
+- **Native Xbox XInput:** Apollo HID driver 0.1.5.8 and ApolloInput 0.4.0 route
   Xbox 360/One/Series/Elite through the XUSB companion instead of a
   DirectInput-only HID profile. The selected profile controls the reported
-  VID/PID; `gamepad = xone` reports `045E:02D1`. Driver 0.1.5.6 fixes the XUSB
-  slot index parser so `APOLLO0001` uses index 1. The XUSB client now builds
-  with MinGW by resolving `SwDeviceCreate`/`SwDeviceClose` from `cfgmgr32`.
-  Runtime: pad on slot 1, packets 1→126→251, rumble 117/58 and LED feedback.
+  VID/PID; `gamepad = xone` reports `045E:02E0`. Driver 0.1.5.7 fixed the XUSB
+  slot index parser so `APOLLO0001` uses index 1; 0.1.5.8 fixes the reported
+  type/subtype/flags/version. The XUSB client builds with MinGW by resolving
+  `SwDeviceCreate`/`SwDeviceClose` from `cfgmgr32`. Runtime: pad on slot 0,
+  packets, rumble `117/58`, LED and `XInputGetCapabilitiesEx` matching the
+  physical pad.
 
 ### Web UI
 
@@ -60,8 +62,8 @@
 - The gamepad backend description and the advanced-profile summary now change
   with the selected backend: automatic Virtual HID Broker/ViGEmBus, Apollo HID,
   Virtual HID Broker, ViGEmBus or None.
-- The input status panel reports Apollo HID as active and shows ApolloInput Nova
-  0.3.2.
+- The input status panel reports Apollo HID as active and shows the embedded
+  ApolloInput Nova version (0.4.0).
 - Virtual HID Broker paid-driver notices are suppressed when
   `gamepad_driver = apollohid`.
 - Removed stale translations that claimed DualSense, Switch Pro and Xbox Series

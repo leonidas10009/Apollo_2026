@@ -137,7 +137,7 @@ motion, paddles and misc buttons reported by the client.
 
 | Backend | Platform | Profiles | IMU | Touchpad | Feedback | Notes |
 |---|---|---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; Xbox/Switch/Steam use compatibility HID descriptors | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.4 validated. Xbox profiles are HID, not XInput |
+| Apollo HID | Windows | All built-in profiles; Switch/Steam use compatibility HID descriptors; Xbox uses native XUSB/XInput | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.8 validated. Xbox 360/One/Series/Elite use the XUSB companion |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; others via `create_compatible()` | DS4 | DS4 | Rumble, DS4 lightbar | Requires the ViGEmBus driver |
 | uinput | Linux | All built-in profiles | No | No | Not implemented | Requires `/dev/uinput` access |
 | null | All | All | No | No | No | Does nothing; useful for tests |
@@ -153,10 +153,13 @@ The Apollo HID backend uses the project's own UMDF2 + VHF driver. It supports:
   descriptor, native output `0x02`, Bluetooth `0x31` encode/decode, feature
   reports `0x05/0x09/0x20/0x22`, rumble, lightbar, player LEDs and raw
   adaptive-trigger blocks. Edge maps Fn/paddles.
-- **Xbox One/Series/Elite, Switch Pro and Steam Controller/Deck**: compatibility
-  HID descriptors with common buttons/sticks/triggers, rumble, touchpad/IMU
-  where applicable and paddles. These are **not bit-exact vendor descriptors**
-  and need hardware/Steam validation. Xbox profiles are HID, not XUSB/XInput.
+- **Xbox 360/One/Series/Elite**: native XUSB/XInput companion with a per-profile
+  VID/PID (`045E:028E/02E0/0B12/0B00`). The 17-byte HID profiles remain
+  diagnostic only.
+- **Switch Pro and Steam Controller/Deck**: compatibility HID descriptors with
+  common buttons/sticks/triggers, rumble, touchpad/IMU where applicable and
+  paddles. These are **not bit-exact vendor descriptors** and need
+  hardware/Steam validation.
 - Up to **8 independent controllers**. Each device owns its own client handle,
   so the driver isolates controllers per file object and closing one device does
   not remove another.
@@ -202,8 +205,8 @@ Gamepad** component; the package can also be installed separately.
 The host maps Moonlight buttons, axes, triggers, touchpad and motion events to
 ApolloInput devices and routes rumble/LED feedback back to the client. Battery
 updates and adaptive-trigger output are not forwarded by the current ApolloInput
-feedback interface. Xbox profiles are HID devices and do not enumerate through
-XInput.
+feedback interface. Xbox 360/One/Series/Elite enumerate through the XUSB/XInput
+companion; their HID profiles are diagnostic.
 
 ## Windows: ViGEmBus
 
