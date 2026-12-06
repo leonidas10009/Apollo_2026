@@ -19,6 +19,7 @@
 
 // standard includes
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -29,6 +30,7 @@
 #include <ViGEm/Client.h>
 
 // local includes
+#include "apollo_hid_reaper.h"
 #include "input.h"
 #include "misc.h"
 #include "src/config.h"
@@ -547,7 +549,40 @@ namespace platf {
       apollo::input::ImuSample imu;  ///< Latest combined gyro and accelerometer sample.
     };
     std::array<apollo_gamepad_t, MAX_GAMEPADS> apollo_gamepads;  ///< Apollo HID devices by Sunshine slot.
+    std::atomic<int> active_apollo_gamepads {0};  ///< Live Apollo pads; the reaper skips while non-zero.
+    std::unique_ptr<ApolloHidReaper> apollo_hid_reaper;  ///< Periodically removes stale Apollo HID devnodes.
   };
+
+  /**
+   * @brief Remove stale Apollo HID devnodes and log meaningful cleanup work.
+   *
+   * The session teardown path calls this immediately after disconnecting the
+   * virtual pads. A game can still hold the HID child open at that moment, so
+   * the same pass is repeated by the periodic reaper until the node becomes
+   * non-present and can be retired.
+   *
+   * @param raw Global Windows input context.
+   */
+  void reap_apollo_hid_devnodes(input_raw_t &raw) {
+    if (!raw.apollohid) {
+      return;
+    }
+
+    // A connected client with a live controller is using the HID path. There
+    // is nothing to reap while it is active, so do not walk SetupAPI during a
+    // stream; the burst after free_gamepad() covers the disconnect.
+    if (raw.active_apollo_gamepads.load() != 0) {
+      return;
+    }
+
+    const auto result = raw.apollohid->reap_stale_devices();
+    if (result.removed != 0 || result.failed != 0 || result.enumeration_failed) {
+      BOOST_LOG(info)
+        << "Apollo HID stale devnode cleanup: removed "sv << result.removed
+        << ", failed "sv << result.failed
+        << ", enumeration failed "sv << (result.enumeration_failed ? "yes" : "no");
+    }
+  }
 
   /**
    * @brief Convert an XInput Y axis to the ApolloInput HID axis convention.
@@ -795,6 +830,16 @@ namespace platf {
       }
     }
 
+    if (result->apollohid) {
+      // The host service lives longer than a stream. Reap every 60 s so a
+      // devnode whose game handle survived session teardown is removed once
+      // the game finally closes it, without waiting for the next service start.
+      result->apollo_hid_reaper = std::make_unique<ApolloHidReaper>([raw = result.get()] {
+        reap_apollo_hid_devnodes(*raw);
+      });
+      result->apollo_hid_reaper->start();
+    }
+
     if (auto &raw = *result; config::input.controller && config::input.gamepad_driver != config::GAMEPAD_DRIVER_APOLLOHID &&
                               !should_use_virtualhid_gamepads(raw) && virtualhid::should_try_vigembus_fallback(config::input.gamepad, false, config::input.gamepad_driver)) {
       if (config::input.gamepad_driver == config::GAMEPAD_DRIVER_VIGEMBUS) {
@@ -926,6 +971,7 @@ namespace platf {
       slot.feedback_queue = std::move(feedback_queue);
       slot.client_relative_index = id.clientRelativeIndex;
       bind_apollo_gamepad_feedback(slot);
+      raw->active_apollo_gamepads.fetch_add(1);
       return 0;
     }
     const auto use_virtualhid = should_use_virtualhid_gamepads(*raw);
@@ -1020,6 +1066,14 @@ namespace platf {
     if (nr >= 0 && static_cast<std::size_t>(nr) < raw->apollo_gamepads.size() && raw->apollo_gamepads[nr].device) {
       raw->apollo_gamepads[nr].device->disconnect();
       raw->apollo_gamepads[nr] = {};
+      raw->active_apollo_gamepads.fetch_sub(1);
+      // Try immediately on session close. If the game still holds the HID
+      // child open, ask the reaper for a one-second retry burst; the normal
+      // 60-second interval is the long-stop for slower game shutdowns.
+      reap_apollo_hid_devnodes(*raw);
+      if (raw->apollo_hid_reaper) {
+        raw->apollo_hid_reaper->trigger();
+      }
       return;
     }
 
@@ -1595,6 +1649,18 @@ namespace platf {
   }
 
   void freeInput(input_raw_t *input) {
+    if (!input) {
+      return;
+    }
+
+    // Stop the worker before the final pass so both do not walk SetupAPI at
+    // the same time. The final pass still runs after the thread is joined.
+    if (input->apollo_hid_reaper) {
+      input->apollo_hid_reaper->stop();
+      reap_apollo_hid_devnodes(*input);
+      input->apollo_hid_reaper.reset();
+    }
+
     std::default_delete<input_raw_t> {}(input);
   }
 

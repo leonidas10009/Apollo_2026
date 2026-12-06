@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.3 — 2026-12-06
+
+- Added `Backend::reap_stale_devices()` with a `ReapResult` summary. The
+  default is a no-op; the Apollo HID backend runs the combined phantom and
+  orphan-child cleanup added in Apollo HID client 0.7.4.
+- The host can now retry stale Apollo HID devnode cleanup after session
+  teardown. A game that keeps the HID child open no longer leaves Code 45
+  phantoms until the next service start: the host attempts an immediate pass
+  when a virtual pad is freed, then a one-second retry burst for 30 s, with a
+  permanent 60 s reaper as the long-stop.
+- Serialized Apollo HID device creation with the periodic reap so a durable
+  identity being recreated cannot be removed between the driver create and the
+  devnode becoming present.
+- The ViGEmBus backend source is now compiled only when ViGEmClient was found.
+  A Windows build without ViGEmClient previously failed on the missing
+  `ViGEm/Client.h` even though CMake reported the backend disabled.
+
 ## 0.3.2 — 2026-12-05
 
 - Added `Backend::create_with_identity()` and

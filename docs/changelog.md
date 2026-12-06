@@ -26,6 +26,18 @@
   of the service reaps leftovers from a crash or forced kill. This is the
   root-cause fix; the manual cleanup script remains only as recovery. Validation
   with the installed driver and 1.000 cycles is pending.
+- **Session-end and periodic reaper:** Apollo HID client 0.7.4 and ApolloInput
+  0.3.3 add `reap_stale_devnodes()` / `Backend::reap_stale_devices()`. The host
+  attempts a cleanup immediately when a virtual pad is freed, triggers a
+  one-second retry burst for 30 s, and keeps a 60 s reaper as the long-stop.
+  The reaper skips while `active_apollo_gamepads > 0` and performs a single
+  SetupAPI enumeration per pass, so it never competes with the input path.
+- **Conformance elevation gate:** `apollo-hid-conformance` now exits with 77
+  before creating devices when the process token is not elevated. A
+  non-elevated `ctest` run had left 72 Apollo parent phantoms and 36 orphan
+  children; elevated cleanup returned the machine to 0 Apollo / 0 orphans.
+  The elevated suite now has **92 checks** and adds the session-close open-HID
+  race plus a crash-style leftover test.
 
 ### Web UI
 

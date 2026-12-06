@@ -477,6 +477,14 @@ namespace {
     CHECK(backend != nullptr);
     CHECK(std::string {backend->name()} == "null");
   }
+
+  void test_default_reap_is_noop() {
+    FakeBackend backend({apollo::input::Profile::generic});
+    const auto result = backend.reap_stale_devices();
+    CHECK(result.removed == 0);
+    CHECK(result.failed == 0);
+    CHECK(!result.enumeration_failed);
+  }
 }  // namespace
 
 int main() {
@@ -492,6 +500,7 @@ int main() {
   test_null_backend();
   test_backend_kinds();
   test_unknown_backend_falls_back_to_null();
+  test_default_reap_is_noop();
 
   if (failures != 0) {
     std::cerr << failures << " check(s) failed\n";

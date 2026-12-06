@@ -22,6 +22,7 @@
   #include <windows.h>
 
   #include <apollo/hid/client.hpp>
+  #include <apollo/hid/devnode_cleanup.hpp>
   #include <apollo/hid/driver_version.hpp>
   #include <apollo/hid/identity.hpp>
   #include <apollo/hid/profile.hpp>
@@ -644,6 +645,12 @@ namespace apollo::input::detail {
           return nullptr;
         }
 
+        // A periodic host reaper may run while a new session creates a pad
+        // with the same durable identity. Serialize create and reap so the
+        // reaper cannot remove a devnode between the driver create and the
+        // device becoming present.
+        std::lock_guard create_lock(create_mutex_);
+
         if (!ensure_supported_driver(error)) {
           return nullptr;
         }
@@ -709,6 +716,19 @@ namespace apollo::input::detail {
         }
         return profiles;
       }
+
+      ReapResult reap_stale_devices() override {
+        std::lock_guard create_lock(create_mutex_);
+        const auto result = hid::reap_stale_devnodes(true, true);
+        return {
+          result.removed(),
+          result.failed(),
+          result.enumeration_failed(),
+        };
+      }
+
+    private:
+      std::mutex create_mutex_;  ///< Serializes device creation with periodic reaping.
     };
   }  // namespace
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(apollo-input VERSION 0.3.2 LANGUAGES CXX)
+project(apollo-input VERSION 0.3.3 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -23,9 +23,7 @@ set(APOLLO_INPUT_SOURCES
     src/core/null_backend.cpp
 )
 
-if(WIN32)
-    list(APPEND APOLLO_INPUT_SOURCES src/backends/windows/vigem_backend.cpp)
-elseif(UNIX AND NOT APPLE)
+if(UNIX AND NOT APPLE)
     list(APPEND APOLLO_INPUT_SOURCES src/backends/linux/uinput_backend.cpp)
 endif()
 
@@ -70,6 +68,7 @@ if(WIN32 AND APOLLO_INPUT_WITH_VIGEM)
     endif()
 
     if(_apollo_input_vigem_ready)
+        target_sources(apollo-input PRIVATE src/backends/windows/vigem_backend.cpp)
         target_compile_definitions(apollo-input PRIVATE APOLLO_INPUT_WITH_VIGEM=1)
         target_link_libraries(apollo-input PRIVATE ViGEmClient::ViGEmClient setupapi)
     else()

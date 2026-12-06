@@ -9,6 +9,7 @@
 // standard includes
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <chrono>
 #include <cstdint>
@@ -32,6 +33,7 @@ extern "C" {
 #include "src/utility.h"
 
 #ifdef _WIN32
+  #include "src/platform/windows/apollo_hid_reaper.h"
   #include "src/platform/windows/input.h"
 #endif
 
@@ -168,6 +170,43 @@ TEST(InputAxisConversionTest, ConvertsXInputYToHidAxis) {
   EXPECT_EQ(platf::xinput_to_hid_y(0), 0);
   EXPECT_EQ(platf::xinput_to_hid_y(32767), -32767);
   EXPECT_EQ(platf::xinput_to_hid_y(-32768), 32767);
+}
+
+TEST(ApolloHidReaperTest, ReapsOnItsIntervalAndStopsPromptly) {
+  std::atomic<int> passes {0};
+  platf::ApolloHidReaper reaper([&passes] {
+    passes.fetch_add(1, std::memory_order_relaxed);
+  }, std::chrono::milliseconds {20});
+
+  reaper.start();
+  EXPECT_TRUE(reaper.running());
+  std::this_thread::sleep_for(std::chrono::milliseconds {80});
+  reaper.stop();
+  EXPECT_FALSE(reaper.running());
+  EXPECT_GE(passes.load(std::memory_order_relaxed), 2);
+
+  // Stopping must join the worker: no pass may start after stop() returns.
+  const auto passes_at_stop = passes.load(std::memory_order_relaxed);
+  std::this_thread::sleep_for(std::chrono::milliseconds {60});
+  EXPECT_EQ(passes.load(std::memory_order_relaxed), passes_at_stop);
+}
+
+TEST(ApolloHidReaperTest, TriggerWakesTheWorkerBeforeTheNormalInterval) {
+  std::atomic<int> passes {0};
+  platf::ApolloHidReaper reaper([&passes] {
+    passes.fetch_add(1, std::memory_order_relaxed);
+  }, std::chrono::seconds {10});
+
+  reaper.start();
+  reaper.trigger();
+
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds {2};
+  while (passes.load(std::memory_order_relaxed) == 0 &&
+         std::chrono::steady_clock::now() < deadline) {
+    std::this_thread::sleep_for(std::chrono::milliseconds {10});
+  }
+  reaper.stop();
+  EXPECT_GE(passes.load(std::memory_order_relaxed), 1);
 }
 #endif
 

@@ -7,6 +7,7 @@
 #include "apollo/input/gamepad.hpp"
 
 #include <array>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <string>
@@ -79,6 +80,15 @@ namespace apollo::input {
    * @brief Callback invoked when the virtual device receives feedback.
    */
   using FeedbackCallback = std::function<void(const Feedback &)>;
+
+  /**
+   * @brief Result of a stale virtual-device cleanup pass.
+   */
+  struct ReapResult {
+    std::size_t removed = 0;  ///< Stale backend devnodes removed.
+    std::size_t failed = 0;  ///< Devnodes that could not be removed.
+    bool enumeration_failed = false;  ///< The backend could not enumerate devices.
+  };
 
   /**
    * @brief One created virtual input device.
@@ -254,6 +264,22 @@ namespace apollo::input {
      * @return Supported profile list.
      */
     virtual std::vector<Profile> supported_profiles() const = 0;
+
+    /**
+     * @brief Remove stale virtual-device nodes left by a previous owner.
+     *
+     * A backend that maps devices to operating-system nodes should override
+     * this to clean up non-present nodes after a game or client kept the node
+     * open during session teardown. The default implementation does nothing.
+     *
+     * Callers must invoke it only after the corresponding devices have been
+     * disconnected; implementations must never remove a present device.
+     *
+     * @return Cleanup counts reported by the backend.
+     */
+    virtual ReapResult reap_stale_devices() {
+      return {};
+    }
   };
 
   /**
