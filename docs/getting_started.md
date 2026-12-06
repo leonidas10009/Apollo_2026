@@ -683,6 +683,9 @@ gamepad support. ViGEmBus remains available as a limited alternative for Xbox 36
 > The broker and its user-mode driver are distributed under the LizardByte
 > Source-Available License 1.0, which does not permit redistribution, so Apollo
 > links to the official signed package instead of bundling it.
+> The Apollo HID driver is user-mode (UMDF2) and its catalog is signed by the
+> certificate the installer trusts locally, so Windows test signing is not
+> required.
 
 When Virtual HID Broker is used, Apollo requires libvirtualhid version `2026.914.1218.10` or newer.
 

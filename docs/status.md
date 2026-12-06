@@ -23,6 +23,12 @@
 > `apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`. A crash-style HID
 > ghost (2 Apollo + 1 orphan) was removed by the running service in **30 s**;
 > the dry-run returned 130 non-present, 0 Apollo, 0 orphans.
+>
+> **Test signing (2026-12-06):** this machine had **test signing enabled**; it
+> was set to **No** with `bcdedit /set {current} testsigning off` and takes
+> effect on the next reboot. The Apollo HID package is UMDF2 with a locally
+> trusted self-signed catalog and does not require test signing; verify
+> `ROOT\SYSTEM\0001 = OK` after the reboot. Secure Boot remains **off**.
 
 ## Release
 
@@ -92,7 +98,7 @@ installer are unsigned.
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-06) | Apollo HID **0.1.5.8** installed and `OK` (`ROOT\SYSTEM\0001`); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **4 Apollo devnodes + 1 orphan** removed and **0 remaining**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; host suite **971 tests / 957 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending |
+| Current state (2026-12-06) | Apollo HID **0.1.5.8** installed and `OK` (`ROOT\SYSTEM\0001`); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **4 Apollo devnodes + 1 orphan** removed and **0 remaining**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; host suite **971 tests / 957 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending. Test signing set to **No** on 2026-12-06 (reboot pending); Secure Boot remains **off** |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
 | Signing | Binaries, installer and helper script remain unsigned |
