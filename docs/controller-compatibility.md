@@ -1,5 +1,12 @@
 # Controller Compatibility Study — ApolloInput Nova
 
+> **2026-12-06 update:** Xbox 360/One/Series/Elite now use the Apollo HID
+> **XUSB/XInput companion** (`apollohid_xusb`), not the HID profiles or
+> ViGEmBus. ViGEmBus and `libvirtualhid` are **legacy and unsupported** on this
+> host: they are implicated in **Code 10** failures of physical Xbox and
+> DualSense controllers. Do not install them. See
+> `apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`.
+
 ## Scope
 
 This document studies the controllers that the Apollo host can expose to games
@@ -70,7 +77,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, player LEDs; up to 8 independent pads. DS5 touchpad/IMU/battery use compatibility offsets, not the native layout. Xbox profiles are HID, **not XInput** | Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.4 validated |
+| Apollo HID | Windows | All built-in profiles; advanced ones use compatibility HID descriptors | DS4/DS5 rumble, lightbar, player LEDs; up to 8 independent pads. DS5 touchpad/IMU/battery use compatibility offsets, not the native layout. Xbox profiles use the **XUSB/XInput companion**; the 17-byte HID profiles are diagnostic | Apollo HID driver 0.1.5.8 (protocol 3) |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -80,31 +87,35 @@ virtual device, so controllers are isolated per file object and closing one
 device never removes another. Slots are scoped to the handle and `AUTO_SLOT`
 lets the driver choose the lowest free slot. DS4 uses the 64-byte PlayStation
 layout; DS5 uses a DS4-style compatibility layout, not the native DualSense
-layout. Xbox, Switch and Steam use compatibility HID descriptors. Xbox profiles
-are **HID, not XUSB/XInput**; games that require XInput need ViGEmBus. The
-backend is selected explicitly with `BackendKind::apollo_hid`; the Apollo host
-selects it when `gamepad_driver = apollohid`. `automatic` keeps ViGEmBus as the
-Windows default fallback.
+layout. Switch and Steam use compatibility HID descriptors. **Xbox
+360/One/Series/Elite use the XUSB/XInput companion** (`apollohid_xusb`); their
+17-byte HID profiles remain diagnostic. The backend is selected explicitly with
+`BackendKind::apollo_hid`; the Apollo host selects it when
+`gamepad_driver = apollohid`.
 
-ViGEmBus is end-of-life and does not expose Xbox One/Series, Xbox Elite,
-DualSense, DualSense Edge, Switch Pro or Steam profiles. `create_compatible()`
-keeps those requests usable by falling back to DualShock 4 or Xbox 360.
+**ViGEmBus and `libvirtualhid` are legacy and unsupported on this host.** They
+are implicated in Code 10 failures of physical Xbox and DualSense controllers.
+`automatic` must not use them for Xbox profiles; if the XUSB companion cannot
+start, return an error and investigate the controller/Bluetooth stack.
+`create_compatible()` remains only for the legacy diagnostic paths.
 
 uinput cannot expose HID reports, IMU, touchpad contacts, battery, LEDs, or
 force feedback. It does expose the full set of digital buttons, including
 profile-specific paddles and misc buttons, using `BTN_TRIGGER_HAPPY*`.
 
-## Verification status (2026-11-29)
+## Verification status (2026-12-06)
 
 This table reflects what was actually verified on the development machine, not
-what the profile model can represent. See `apollo HID/docs/AUDIT-2026-11-29.md`
-for the driver audit and raw evidence.
+what the profile model can represent. Xbox rows were updated after the XUSB
+integration and the BSP-D8 ABXY incident; see
+`apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`.
 
 | Profile | Enumeration | HID / DirectInput | Native layout | XInput | Game / Steam |
 |---|---:|---:|---|---:|---|
 | `dualsense` (PS5) | `054C:0CE6` | 64-byte HID; DirectInput sees "DualSense Wireless Controller" | **No**: DS4 offsets for triggers/buttons/IMU/touch/battery; no BT `0x31` | ❌ (not applicable) | **Not validated** |
-| `xbox_one` | `045E:02D1` | 17-byte HID; DirectInput 6 axes / 20 buttons / 1 POV | **No**: 17-byte compatibility HID | ❌ **1167** | **Use ViGEmBus for XInput** |
-| `xbox_series` | `045E:0B12` | 17-byte HID; DirectInput 6 axes / 20 buttons / 1 POV | **No**: 17-byte compatibility HID | ❌ **1167** | **Use ViGEmBus for XInput** |
+| `xbox_one` | `045E:02E0` | **XUSB companion**; HID 17-byte diagnostic | XUSB/XInput (not GIP) | ✅ XUSB slot 0 | A/B resolved (BSP-D8 Switch layout); game/Steam pending |
+| `xbox_series` | `045E:0B12` | **XUSB companion**; HID 17-byte diagnostic | XUSB/XInput (not GIP) | ✅ XUSB slot 0 | Game/Steam pending |
+| `xbox_elite` | `045E:0B00` | **XUSB companion**; paddles not GIP | XUSB/XInput (not GIP) | ✅ XUSB slot 0 | Paddles not exposed over XUSB |
 | `dualshock4` | `054C:09CC` | 64-byte HID; DirectInput 6 axes / 14 buttons / 1 POV | Partial: touchpad shifted one byte | ❌ (not applicable) | Pending |
 | others | Enumerated in previous validation | HID / DirectInput | Compatibility HID | ❌ | Pending |
 

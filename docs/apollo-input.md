@@ -168,8 +168,11 @@ The Apollo HID backend uses the project's own UMDF2 + VHF driver. It supports:
 > feature reports. The host bridge keeps raw adaptive-trigger blocks, forwards
 > the `0x05` off effect and forwards zero-motor rumble stops. Artemis PC applies
 > them through SDL; Artemis TV 1.0.6 adds an experimental Bluetooth output route.
-> Xbox One/Series still produce 17-byte HID reports and work in DirectInput, but
-> **XInput does not see them** (`XInputGetState` = 1167); use ViGEmBus for XInput.
+> Xbox 360/One/Series/Elite use the **Apollo HID XUSB/XInput companion**
+> (`apollohid_xusb`); their 17-byte HID profiles are diagnostic. **ViGEmBus and
+> `libvirtualhid` are legacy and unsupported** on this host (Code 10 failures of
+> physical Xbox/DualSense controllers). See
+> `apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`.
 
 Reference used for the native DualSense layout:
 [DualSenseClient](https://github.com/DualSenseClient/DualSenseClient)
@@ -221,7 +224,13 @@ The library does **not** bundle ViGEmBus. Install the official package from:
 
 <https://github.com/nefarius/ViGEmBus/releases>
 
-On this machine ViGEmBus 1.22.0 is installed:
+> **Legacy warning (2026-12-06):** ViGEmBus 1.22.0 was removed from this
+> machine because it is implicated in **Code 10** failures of physical Xbox and
+> DualSense controllers. Do not install it for gamepads alongside the current
+> `apollohid`/XUSB path. The historical install details are retained below for
+> reference only.
+
+Historically, ViGEmBus 1.22.0 was installed:
 
 - Service: `ViGEmBus` (running).
 - Device: `Nefarius Virtual Gamepad Emulation Bus` (`ROOT\SYSTEM\0001`).
@@ -333,7 +342,9 @@ Forking ViGEmBus is legally possible (BSD-3-Clause) but is a separate driver pro
 
 The recommended path is:
 
-1. Use ViGEmBus 1.22.0 as a free Windows fallback for Xbox 360/DS4.
+1. Use the Apollo HID **XUSB/XInput companion** for Xbox 360/One/Series/Elite.
+   **Do not use ViGEmBus/libvirtualhid**: legacy and implicated in Code 10
+   failures of physical controllers.
 2. Add UHID on Linux for DualSense/Switch Pro/IMU.
 3. Ask LizardByte for permission to redistribute the official broker, or a free
    license for Apollo users.

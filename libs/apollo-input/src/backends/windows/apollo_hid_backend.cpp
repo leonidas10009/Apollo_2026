@@ -185,6 +185,13 @@ namespace apollo::input::detail {
     /**
      * @brief XUSB identity reported for one Xbox profile.
      *
+     * The Xbox One profile uses 045E:02E0, the Bluetooth Xbox One S
+     * controller identity. SDL derives the pad name and GUID from this
+     * pair plus the product version, so using the physical controller's
+     * PID makes the virtual pad's SDL identity match the real pad. The
+     * original Xbox One USB identity 045E:02D1 remains in the HID profile
+     * table; Xbox profiles are served by this XUSB path.
+     *
      * @param profile Xbox profile.
      * @return Packed VID/PID; zero uses the companion default 045E:028E.
      */
@@ -193,7 +200,7 @@ namespace apollo::input::detail {
         case Profile::xbox_360:
           return APOLLO_XUSB_IDENTITY(0x045E, 0x028E);
         case Profile::xbox_one:
-          return APOLLO_XUSB_IDENTITY(0x045E, 0x02D1);
+          return APOLLO_XUSB_IDENTITY(0x045E, 0x02E0);
         case Profile::xbox_series:
           return APOLLO_XUSB_IDENTITY(0x045E, 0x0B12);
         case Profile::xbox_elite:

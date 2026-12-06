@@ -532,8 +532,10 @@ paired-client state, so non-administrators must not be able to read or write it.
             Controls which virtual gamepad backend Apollo may use on Windows and macOS. On Windows, the Web UI and
             startup notification request a choice while this option is not set. If Apollo detects an active Virtual
             HID Broker license on Windows, it automatically sets this option to `all` when it is missing.
-            @warning{ViGEmBus has limited gamepad features, supports only Xbox 360 and DualShock 4 emulation, and has
-            reached end of life. Selecting `vigembus` also suppresses Virtual HID Broker startup notifications.}
+            @warning{ViGEmBus and libvirtualhid are **legacy and unsupported** on this host. They are implicated in
+            **Code 10** failures of physical Xbox and DualSense controllers and must not be installed alongside the
+            current `apollohid`/XUSB path. Selective `vigembus` also suppresses Virtual HID Broker startup
+            notifications. See `apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`.}
             @note{`all` and `vigembus` apply only to Windows. On macOS, an unset value uses Virtual HID Broker.}
         </td>
     </tr>
@@ -560,7 +562,7 @@ paired-client state, so non-administrators must not be able to read or write it.
     </tr>
     <tr>
         <td>vigembus</td>
-        <td>Windows only: use ViGEmBus for gamepads and hide Virtual HID Broker status and licensing details.</td>
+        <td>Windows only: **legacy/unsupported**. Use ViGEmBus for gamepads and hide Virtual HID Broker status and licensing details. Do not select this on a machine that also uses the Apollo HID XUSB path; it is implicated in Code 10 failures of physical controllers.</td>
     </tr>
     <tr>
         <td>none</td>
@@ -568,12 +570,13 @@ paired-client state, so non-administrators must not be able to read or write it.
     </tr>
     <tr>
         <td>apollohid</td>
-        <td>Windows only. Use the installed Apollo HID UMDF2 + VHF driver. Requires Apollo HID 0.1.0.6 or newer (0.1.5.4 validated). Xbox profiles are HID and do not provide XInput; select ViGEmBus when XInput compatibility is required. The Web UI describes this backend and its profile support dynamically in all supported languages.</td>
+        <td>Windows only. Use the installed Apollo HID UMDF2 + VHF driver and its XUSB/XInput companion. Requires Apollo HID 0.1.5.8 or newer. Xbox 360/One/Series/Elite use the XUSB companion, not the diagnostic HID profiles. Do not select ViGEmBus for XInput; it is legacy and implicated in Code 10 failures of physical controllers. The Web UI describes this backend and its profile support dynamically in all supported languages.</td>
     </tr>
 </table>
 
 @note{`apollohid` is an explicit backend selection. It does not participate in
-`all`, which retains the existing Virtual HID Broker and ViGEmBus behavior.}
+`all`. `all` retains the legacy Virtual HID Broker/ViGEmBus behavior; do not use
+the ViGEmBus/libvirtualhid path for gamepads on this host (legacy, Code 10 risk).}
 
 ### gamepad
 
@@ -585,7 +588,7 @@ paired-client state, so non-administrators must not be able to read or write it.
             reported by the client. If the type is unknown, Apollo can select a PlayStation-style
             controller from reported motion or touchpad support; otherwise it uses an Xbox-style controller.
             @note{When gamepad_driver is `vigembus` on Windows, only auto, x360, and ds4 are available.}
-            @note{When gamepad_driver is `apollohid` on Windows, x360 is unavailable. Apollo HID exposes generic, DS4/DS5/Edge, Xbox One/Series/Elite, Switch Pro and Steam Controller/Deck HID profiles.}
+            @note{When gamepad_driver is `apollohid` on Windows, x360 is unavailable. Apollo HID exposes generic, DS4/DS5/Edge, Xbox One/Series/Elite (XUSB/XInput companion), Switch Pro and Steam Controller/Deck profiles. Do not use ViGEmBus/libvirtualhid (legacy).}
         </td>
     </tr>
     <tr>
