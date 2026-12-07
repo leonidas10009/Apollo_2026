@@ -13,15 +13,11 @@ endif()
 SET(CPACK_NSIS_EXTRA_INSTALL_COMMANDS
         "${CPACK_NSIS_EXTRA_INSTALL_COMMANDS}
         ${NSIS_LOGSET_COMMAND}
-        IfSilent +3 0
-        nsExec::ExecToLog \
-          'powershell -ExecutionPolicy Bypass \
-          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action install'
-        Goto +2
-        nsExec::ExecToLog \
-          'powershell -ExecutionPolicy Bypass \
-          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action install -Silent'
-        install_done:
+        ; Stop Apollo before touching drivers. The old uninstaller normally does
+        ; this, but an in-place upgrade must not install a driver under a live
+        ; service that holds HID/VHF handles.
+        nsExec::ExecToLog 'sc stop ApolloService'
+        Pop $0
         IfFileExists \\\"$INSTDIR\\\\drivers\\\\sudovda\\\\install.bat\\\" 0 sudovda_missing
         nsExec::ExecToLog '\\\"$INSTDIR\\\\drivers\\\\sudovda\\\\install.bat\\\"'
         Pop $0
@@ -36,13 +32,22 @@ SET(CPACK_NSIS_EXTRA_INSTALL_COMMANDS
           'The SudoVDA driver package is missing from this installer. Virtual Display will not be available.'
         sudovda_done:
         IfFileExists \\\"$INSTDIR\\\\drivers\\\\apollohid\\\\install.bat\\\" 0 apollohid_done
-        nsExec::ExecToLog '\\\"$INSTDIR\\\\drivers\\\\apollohid\\\\install.bat\\\"'
+        nsExec::ExecToLog '\\\"$INSTDIR\\\\drivers\\\\apollohid\\\\install.bat\\\" ${APOLLOHID_INSTALL_ARGS}'
         Pop $0
         StrCmp $0 \\\"0\\\" apollohid_done
         IfSilent apollohid_done
         MessageBox MB_ICONEXCLAMATION|MB_OK \
           'Apollo HID driver installation failed. The apollohid gamepad backend will not work until this is fixed.'
         apollohid_done:
+        IfSilent +3 0
+        nsExec::ExecToLog \
+          'powershell -ExecutionPolicy Bypass \
+          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action install'
+        Goto +2
+        nsExec::ExecToLog \
+          'powershell -ExecutionPolicy Bypass \
+          -File \\\"$INSTDIR\\\\scripts\\\\sunshine-setup.ps1\\\" -Action install -Silent'
+        install_done:
         ")
 
 # Extra uninstall commands

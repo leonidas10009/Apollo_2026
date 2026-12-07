@@ -25,6 +25,7 @@
 extern "C" {
 #include <moonlight-common-c/src/Input.h>
 }
+#include <apollo/input/backend.hpp>
 
 // local includes
 #include "src/config.h"
@@ -166,6 +167,12 @@ namespace {
 }  // namespace
 
 #ifdef _WIN32
+TEST(ApolloInputBackendTest, ApolloHidBackendIsCompiledIn) {
+  auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_hid);
+  ASSERT_NE(backend, nullptr);
+  EXPECT_STREQ(backend->name(), "apollo_hid");
+}
+
 TEST(InputAxisConversionTest, ConvertsXInputYToHidAxis) {
   EXPECT_EQ(platf::xinput_to_hid_y(0), 0);
   EXPECT_EQ(platf::xinput_to_hid_y(32767), -32767);

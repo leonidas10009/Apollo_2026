@@ -10,7 +10,7 @@ ApolloInput Nova 0.4.0 está enlazado desde `libs/apollo-input` en el build Wind
 gamepad_driver = apollohid
 ```
 
-La selección es opt-in y no altera `gamepad_driver = all`. Los backends Virtual HID Broker y ViGEmBus mantienen sus rutas existentes. La opción requiere Apollo HID 0.1.0.6 o posterior (protocolo 2); la versión validada en este equipo es 0.1.5.8 (protocolo 3), incluida como componente opcional **Apollo HID Gamepad** en el instalador NSIS de Apollo. CMake incorpora las fuentes de cliente del checkout hermano `apollo HID` cuando está disponible.
+La selección es opt-in y no altera `gamepad_driver = all`. Los backends Virtual HID Broker y ViGEmBus mantienen sus rutas existentes. La opción requiere Apollo HID 0.1.0.6 o posterior (protocolo 2); la versión validada en este equipo es 0.1.5.9 (protocolo 3), incluida como componente opcional **Apollo HID Gamepad** en el instalador NSIS de Apollo. CMake usa las fuentes vendorizadas en `libs/apollo-hid`; un clon limpio falla si el backend se pide y no están.
 
 En este equipo `gamepad_driver = apollohid` está configurado y el servicio está desplegado. La Web UI muestra descripciones y perfiles dinámicos por backend en los 22 idiomas soportados, y el aviso de pago de Virtual HID Broker se suprime cuando Apollo HID está seleccionado.
 
@@ -23,7 +23,7 @@ En este equipo `gamepad_driver = apollohid` está configurado y el servicio est�
 - Eventos de touchpad e IMU, más rumble y LED compatibles con la API de ApolloInput.
 - Elección en la pestaña **Entrada** y validación del valor desde configuración.
 
-El perfil Xbox 360 no lo expone Apollo HID. Los perfiles Xbox de Apollo HID son dispositivos HID y no aparecen en XInput; ViGEmBus sigue siendo la alternativa cuando una aplicación necesita XInput.
+El perfil Xbox 360 usa el companion XUSB/XInput (`045E:028E`). Los perfiles Xbox One/Series/Elite usan XUSB/XInput con identidad por perfil; los perfiles HID de Xbox son solo diagnóstico. ViGEmBus/libvirtualhid es legacy y no debe usarse.
 
 ## Límites actuales
 
@@ -31,7 +31,7 @@ El perfil Xbox 360 no lo expone Apollo HID. Los perfiles Xbox de Apollo HID son 
 - El build del host y el build de la Web UI se completaron en MSYS2 UCRT64 el 2026-12-03.
 - La ruta integrada aún requiere prueba con mando físico: botones, sticks, touch/movimiento, feedback, múltiples mandos y desconexión.
 - La suite CTest del host no se ejecutó localmente para esta integración; el workflow nativo del repositorio corre CTest al publicar en `main`.
-- El proyecto del driver Apollo HID conserva su propio ciclo de firma y publicación; el instalador de Apollo no redistribuye el driver.
+- El proyecto del driver Apollo HID conserva su propio ciclo de firma y publicación; el instalador NSIS de Apollo incluye el paquete 0.1.5.9 como componente opt-in.
 
 ## Referencias de implementación
 

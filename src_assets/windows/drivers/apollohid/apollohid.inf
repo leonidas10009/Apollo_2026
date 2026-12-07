@@ -14,7 +14,7 @@ Signature="$WINDOWS NT$"
 Class=System
 ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
 Provider=%ManufacturerName%
-DriverVer = 12/06/2026,0.1.5.8
+DriverVer = 12/07/2026,0.1.5.9
 CatalogFile=apollohid.cat
 PnpLockdown=1
 
@@ -38,7 +38,8 @@ Needs=WUDFRD.NT.HW
 [ApolloHidInstall_AddReg]
 HKR,,"LowerFilters",0x00010008,"vhf"
 HKR,,VhfMode,0x00010001,0x1
-
+HKR,,DeviceType,0x00010001,0x00000022
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
 
 [ApolloHidInstall.NT.Services]
 Include=wudfrd.inf

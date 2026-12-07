@@ -77,6 +77,12 @@ if(WIN32)
     set(APOLLO_INPUT_BUILD_TOOLS OFF)
     set(APOLLO_INPUT_WITH_VIGEM OFF)
     set(APOLLO_INPUT_WITH_APOLLO_HID ON)
+    # Release builds must be reproducible from a clean checkout. The Apollo HID
+    # client/core is vendored under libs/apollo-hid; fail instead of silently
+    # producing a host without the apollohid backend.
+    set(APOLLO_INPUT_APOLLO_HID_DIR "${CMAKE_SOURCE_DIR}/libs/apollo-hid" CACHE PATH
+        "Pinned Apollo HID client/core sources" FORCE)
+    set(APOLLO_INPUT_REQUIRE_APOLLO_HID ON)
     add_subdirectory("${CMAKE_SOURCE_DIR}/libs/apollo-input" "${CMAKE_BINARY_DIR}/libs/apollo-input")
     list(APPEND SUNSHINE_EXTERNAL_LIBRARIES apollo::input)
 endif()

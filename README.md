@@ -79,9 +79,11 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 ## Current status
 
-**Apollo 2026 1.0.4** is the current release, based on Sunshine `2026.1116.25010`.
+**Apollo 2026 1.0.5** is the current release, based on Sunshine `2026.1116.25010`.
 It fixes the assisted updater that rejected every portable update during SHA-256
-verification.
+verification and hardens the Apollo HID integration (pinned client/core,
+0.1.5.9 production-ACL driver bundle, opt-in development certificate and
+installer ordering).
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP.
 - Windows host build and production Web UI build complete for this release.

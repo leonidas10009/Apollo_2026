@@ -13,7 +13,7 @@
 > **0 Apollo phantoms**. **DualSense virtual validated in an emulator and Ghost
 > of Tsushima on 2026-12-05** (user report). The deployed host is the corrected
 > **XUSB/reaper build**, SHA-256 `396336D6...7346F3`, 238.844.749 B (it still
-> reports `1.0.4-dirty` because the 1.0.5 version bump is pending), with
+> reports `1.0.4-dirty` because it predates the 1.0.5 version bump), with
 > `gamepad = xone`. **XUSB standalone** works: identity `045E:02E0` for the
 > `xone` profile, `XInputGetState(0)=0` when no physical pad occupies slot 0,
 > packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad.
@@ -65,16 +65,19 @@ installer are unsigned.
 > `apollo.exe.bak-before-y-axis-fix-20261204-011847` is truncated at
 > 108.774.420 B and must not be used for rollback. A 1.0.5 release is pending
 > validation of the emulator/game stick direction. The host binary statically
-> links Apollo HID client/core code from the private sibling checkout. At the
-> time of this hotfix the UMDF2 driver package was not included; install Apollo
-> HID 0.1.5.5 or newer separately.
+> links Apollo HID client/core code from the private sibling checkout. The
+> 1.0.5 source tree replaces that checkout with the pinned copy in
+> `libs/apollo-hid`. At the time of this hotfix the UMDF2 driver package was not
+> included; install Apollo HID 0.1.5.5 or newer separately.
 
-> **Installer bundle (2026-12-06):** the current CPack build includes the Apollo
-> HID **0.1.5.8** UMDF2 package as the optional **Apollo HID Gamepad** component
-> (`src_assets/windows/drivers/apollohid`). The installer imports the
-> self-signed certificate and creates `ROOT\APOLLO_HID`; the package can still
-> be installed separately. The new installer is unsigned and has not been
-> published yet.
+> **Installer bundle (2026-12-07):** the current CPack build includes the Apollo
+> HID **0.1.5.9** UMDF2 package as the optional **Apollo HID Gamepad** component
+> (`src_assets/windows/drivers/apollohid`). The component is disabled by default,
+> uses the production `SYSTEM + Administrators` ACL for the control interface,
+> and refuses to trust the bundled development certificate unless the installer
+> is built with `-DAPOLLO_HID_BUNDLE_ALLOW_DEV_CERT=ON`. The installer installs
+> the driver before starting ApolloService. The package can still be installed
+> separately. The new installer is unsigned and has not been published yet.
 
 > **Unreleased Web UI/Input (2026-12-04):** this machine is configured with
 > `gamepad_driver = apollohid`; the service is running and the 0.1.5.5 driver is

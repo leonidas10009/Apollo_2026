@@ -86,15 +86,21 @@ for production use.
 | `APOLLO_INPUT_WITH_VIGEM` | `ON` | Enable the ViGEmBus backend on Windows |
 | `APOLLO_INPUT_VIGEMCLIENT_DIR` | empty | Path to a ViGEmClient checkout |
 | `APOLLO_INPUT_WITH_APOLLO_HID` | `ON` | Enable the Apollo HID backend on Windows |
+| `APOLLO_INPUT_REQUIRE_APOLLO_HID` | `OFF` | Fail configure when the Apollo HID sources are missing |
 | `APOLLO_INPUT_APOLLO_HID_DIR` | empty | Path to the `apollo HID` project |
 
 ### Apollo HID backend
 
-The Apollo HID backend is embedded from the sibling `apollo HID` checkout:
+The Apollo HID backend is embedded from the first available source:
 
-1. `../../apollo HID` for a standalone Nova checkout,
-2. `../../../../apollo HID` for `Apollo-git/libs/apollo-input`,
-3. `APOLLO_INPUT_APOLLO_HID_DIR`.
+1. `../apollo-hid` (vendored in the Apollo host at `libs/apollo-hid`),
+2. `../../apollo HID` for a standalone Nova checkout,
+3. `../../../../apollo HID` for `Apollo-git/libs/apollo-input`,
+4. `APOLLO_INPUT_APOLLO_HID_DIR`.
+
+The Apollo host sets `APOLLO_INPUT_APOLLO_HID_DIR=libs/apollo-hid` and
+`APOLLO_INPUT_REQUIRE_APOLLO_HID=ON` so a clean clone cannot silently lose the
+backend.
 
 To point at another checkout:
 

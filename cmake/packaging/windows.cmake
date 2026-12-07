@@ -39,16 +39,21 @@ install(DIRECTORY "${SUDOVDA_DRIVER_DIR}"
         COMPONENT sudovda)
 
 # Apollo HID (optional free gamepad backend). The package is self-signed for
-# now; install.bat trusts the bundled certificate before creating the
-# root-enumerated device. Replace it with a SignPath/OV-signed package before
-# broad public distribution.
+# now; install.bat refuses to trust the bundled development certificate unless
+# the installer is built with APOLLO_HID_BUNDLE_ALLOW_DEV_CERT=ON. A release
+# package must be OV/SignPath signed and omit apollohid-dev.cer.
+option(APOLLO_HID_BUNDLE_ALLOW_DEV_CERT
+       "Allow the Apollo installer to trust the bundled self-signed Apollo HID development certificate" OFF)
+set(APOLLOHID_INSTALL_ARGS "")
+if(APOLLO_HID_BUNDLE_ALLOW_DEV_CERT)
+    set(APOLLOHID_INSTALL_ARGS "--allow-dev-cert")
+endif()
 set(APOLLOHID_DRIVER_DIR "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/drivers/apollohid")
 foreach(APOLLOHID_REQUIRED_FILE
         "apollohid.inf"
         "apollohid_umdf.dll"
         "apollo_xusb360.dll"
         "apollohid.cat"
-        "apollohid-dev.cer"
         "nefconc.exe"
         "install.bat"
         "uninstall.bat")
@@ -61,6 +66,59 @@ endforeach()
 install(DIRECTORY "${APOLLOHID_DRIVER_DIR}"
         DESTINATION "drivers"
         COMPONENT apollohid)
+
+# The installer must never ship a stale driver. Keep the bundle's INF version in
+# lockstep with the vendored Apollo HID client/core. A missing match is a release
+# blocker, not a warning.
+set(_apollohid_version_header "${CMAKE_SOURCE_DIR}/libs/apollo-hid/include/apollo/hid/version.hpp")
+if(EXISTS "${_apollohid_version_header}")
+    file(STRINGS "${_apollohid_version_header}" _apollohid_driver_version_line
+         REGEX "^#define APOLLO_HID_DRIVER_VERSION_STRING \"[0-9.]+\"$")
+    if(_apollohid_driver_version_line)
+        string(REGEX REPLACE ".*\"([0-9.]+)\".*" "\\1" APOLLOHID_EXPECTED_VERSION
+               "${_apollohid_driver_version_line}")
+    endif()
+endif()
+if(APOLLOHID_EXPECTED_VERSION)
+    file(READ "${APOLLOHID_DRIVER_DIR}/apollohid.inf" _apollohid_inf_text)
+    if(_apollohid_inf_text MATCHES "DriverVer[ \t]*=[ \t]*[^,\r\n]+,[ \t]*([0-9.]+)")
+        set(APOLLOHID_BUNDLE_VERSION "${CMAKE_MATCH_1}")
+    else()
+        message(FATAL_ERROR "Apollo HID bundle INF has no parseable DriverVer: ${APOLLOHID_DRIVER_DIR}/apollohid.inf")
+    endif()
+    if(NOT APOLLOHID_BUNDLE_VERSION STREQUAL APOLLOHID_EXPECTED_VERSION)
+        message(FATAL_ERROR
+            "Apollo HID driver bundle is stale: bundle=${APOLLOHID_BUNDLE_VERSION}, "
+            "expected=${APOLLOHID_EXPECTED_VERSION} from libs/apollo-hid. "
+            "Rebuild and copy the 0.1.5.9+ package before packaging Apollo.")
+    endif()
+    message(STATUS "Apollo HID driver bundle: ${APOLLOHID_BUNDLE_VERSION} (expected)")
+else()
+    message(FATAL_ERROR "Cannot determine the expected Apollo HID driver version from ${_apollohid_version_header}")
+endif()
+if(NOT EXISTS "${APOLLOHID_DRIVER_DIR}/SHA256SUMS.txt")
+    message(FATAL_ERROR "Apollo HID bundle is missing SHA256SUMS.txt: ${APOLLOHID_DRIVER_DIR}")
+endif()
+file(READ "${APOLLOHID_DRIVER_DIR}/VERSION" _apollohid_bundle_version_text)
+string(STRIP "${_apollohid_bundle_version_text}" _apollohid_bundle_version)
+if(NOT _apollohid_bundle_version STREQUAL APOLLOHID_EXPECTED_VERSION)
+    message(FATAL_ERROR
+        "Apollo HID bundle VERSION is '${_apollohid_bundle_version}', expected '${APOLLOHID_EXPECTED_VERSION}'")
+endif()
+file(STRINGS "${APOLLOHID_DRIVER_DIR}/SHA256SUMS.txt" _apollohid_hash_lines)
+foreach(_apollohid_hash_line IN LISTS _apollohid_hash_lines)
+    if(_apollohid_hash_line MATCHES "^([0-9A-Fa-f]{64})[ \t]+(.+)$")
+        set(_apollohid_expected_hash "${CMAKE_MATCH_1}")
+        set(_apollohid_hash_name "${CMAKE_MATCH_2}")
+        file(SHA256 "${APOLLOHID_DRIVER_DIR}/${_apollohid_hash_name}" _apollohid_actual_hash)
+        if(NOT _apollohid_actual_hash STREQUAL _apollohid_expected_hash)
+            message(FATAL_ERROR
+                "Apollo HID bundle hash mismatch for ${_apollohid_hash_name}: "
+                "expected ${_apollohid_expected_hash}, got ${_apollohid_actual_hash}")
+        endif()
+    endif()
+endforeach()
+message(STATUS "Apollo HID bundle hashes: OK")
 
 # Mandatory scripts
 install(FILES
@@ -149,8 +207,12 @@ set(CPACK_COMPONENT_SUDOVDA_REQUIRED true)
 # Apollo HID gamepad driver
 set(CPACK_COMPONENT_APOLLOHID_DISPLAY_NAME "Apollo HID Gamepad")
 set(CPACK_COMPONENT_APOLLOHID_DESCRIPTION
-        "Optional free virtual gamepad driver (UMDF2 + VHF). Installs a self-signed certificate into the local machine trusted stores.")
+        "Optional free virtual gamepad driver (UMDF2 + VHF). Opt-in only: it installs a locally trusted development certificate unless the release package is OV/SignPath signed. Requires the Apollo service account to access the control interface.")
 set(CPACK_COMPONENT_APOLLOHID_GROUP "Drivers")
+# Never trust a development certificate or install a virtual HID driver without
+# an explicit choice. The release installer may preselect this only after an OV
+# signed package and a clean-VM security review are complete.
+set(CPACK_COMPONENT_APOLLOHID_DISABLED TRUE)
 
 # audio tool
 set(CPACK_COMPONENT_AUDIO_DISPLAY_NAME "audio-info")

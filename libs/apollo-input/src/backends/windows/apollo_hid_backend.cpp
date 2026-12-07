@@ -59,8 +59,11 @@ namespace apollo::input::detail {
     /// Conversion factor from meters per second squared to DS4 accelerometer units.
     constexpr float DS4_ACCEL_SCALE = 8192.0F / 9.80665F;
 
-    /// Feedback polling interval in milliseconds.
+    /// Feedback polling interval used only when the driver lacks WAIT_OUTPUT.
     constexpr int FEEDBACK_POLL_INTERVAL_MS = 8;
+
+    /// Maximum blocked wait for one output report on a protocol-3 driver.
+    constexpr std::uint32_t FEEDBACK_WAIT_TIMEOUT_MS = 50;
 
     /**
      * @brief Reject an old or unreadable driver before opening a control handle.
@@ -568,38 +571,56 @@ namespace apollo::input::detail {
 
           auto callback = feedback_;
           lock.unlock();
-          poll_feedback(callback);
+          const bool wait_blocked = poll_feedback(callback);
           lock.lock();
-          feedback_cv_.wait_for(lock, std::chrono::milliseconds(FEEDBACK_POLL_INTERVAL_MS), [this] {
-            return !feedback_running_;
-          });
+          if (!wait_blocked) {
+            // Polling fallback and non-timeout errors need a short throttle;
+            // a WAIT_OUTPUT timeout already blocked for its own interval.
+            feedback_cv_.wait_for(lock, std::chrono::milliseconds(FEEDBACK_POLL_INTERVAL_MS), [this] {
+              return !feedback_running_;
+            });
+          }
         }
       }
 
       /**
-       * @brief Read one pending output report and invoke the callback.
+       * @brief Read one output report and invoke the callback.
+       *
+       * Uses the protocol-3 inverted call when available and falls back to
+       * non-blocking polling for protocol-2 drivers.
        *
        * @param callback Callback copied by the feedback loop.
+       * @return True when the call already blocked for a wait interval.
        */
-      void poll_feedback(const FeedbackCallback &callback) {
+      bool poll_feedback(const FeedbackCallback &callback) {
         hid::Error error = hid::Error::none;
         std::optional<hid::OutputEvent> output;
-        {
-          std::lock_guard io_lock(io_mutex_);
+        bool used_wait = false;
+
+        if (feedback_wait_supported_) {
+          used_wait = true;
+          output = client_.wait_output(slot_, FEEDBACK_WAIT_TIMEOUT_MS, &error);
+          if (!output && error == hid::Error::not_supported) {
+            // Protocol 2 driver: switch to non-blocking polling permanently.
+            feedback_wait_supported_ = false;
+            used_wait = false;
+          }
+        }
+        if (!output && !used_wait) {
           output = client_.read_output(slot_, &error);
         }
         if (!output) {
-          return;
+          return used_wait && error == hid::Error::timeout;
         }
 
         const auto hid_profile = to_hid_profile(info_.profile);
         if (!hid_profile) {
-          return;
+          return used_wait;
         }
         const auto parsed = hid::parse_feedback(
           *hid_profile, std::span<const std::uint8_t>(output->report, output->report_size));
         if (!parsed) {
-          return;
+          return used_wait;
         }
 
         // Forward every rumble update, including a report whose motors are
@@ -655,13 +676,15 @@ namespace apollo::input::detail {
           adaptive.trigger = 0;
           callback(adaptive);
         }
+
+        return used_wait;
       }
 
       hid::Client client_;  ///< Dedicated control handle.
       std::uint32_t slot_ {};  ///< Driver slot.
       DeviceInfo info_;  ///< Public device information.
       std::atomic<bool> connected_ {true};  ///< Lifecycle state.
-      std::mutex io_mutex_;  ///< Serializes submit/read/destroy on the handle.
+      std::mutex io_mutex_;  ///< Serializes submit/destroy on the handle.
       std::mutex state_mutex_;  ///< Protects state_, deadzone_ and counters.
       hid::GamepadState state_ {};  ///< Latest merged HID state.
       AnalogDeadzone deadzone_ {};  ///< Analog filter configuration.
@@ -675,7 +698,8 @@ namespace apollo::input::detail {
       std::condition_variable feedback_cv_;  ///< Wakes the feedback worker.
       FeedbackCallback feedback_;  ///< User callback.
       bool feedback_running_ {true};  ///< Worker lifecycle flag.
-      std::thread feedback_thread_;  ///< Output polling thread.
+      bool feedback_wait_supported_ {true};  ///< Protocol-3 WAIT_OUTPUT available.
+      std::thread feedback_thread_;  ///< Output wait/polling thread.
     };
 
     /**
@@ -1032,7 +1056,11 @@ namespace apollo::input::detail {
 
       ReapResult reap_stale_devices() override {
         std::lock_guard create_lock(create_mutex_);
-        const auto result = hid::reap_stale_devnodes(true, true);
+        // Keep the periodic pass away from ambiguous orphan VHF children:
+        // their only marker is an Apollo-profile hardware ID, which another
+        // VHF product can share. apollo-hid-cleanup --orphans is the explicit
+        // recovery path.
+        const auto result = hid::reap_stale_devnodes(false, true);
         return {
           result.removed(),
           result.failed(),

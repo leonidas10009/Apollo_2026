@@ -10,6 +10,7 @@ option(APOLLO_INPUT_BUILD_EXAMPLES "Build apollo-input examples" ON)
 option(APOLLO_INPUT_BUILD_TOOLS "Build apollo-input diagnostic tools" ON)
 option(APOLLO_INPUT_WITH_VIGEM "Enable the ViGEmBus backend on Windows" ON)
 option(APOLLO_INPUT_WITH_APOLLO_HID "Enable the Apollo HID backend on Windows" ON)
+option(APOLLO_INPUT_REQUIRE_APOLLO_HID "Fail the build when the Apollo HID backend sources are missing" OFF)
 
 set(APOLLO_INPUT_VIGEMCLIENT_DIR "" CACHE PATH
     "Path to the ViGEmClient source tree. Leave empty to use ../../third-party/ViGEmClient when present.")
@@ -83,12 +84,12 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
         # Standalone Nova checkout: _update/apollo_input -> ../../apollo HID.
         # Nested Apollo checkout: Apollo-git/libs/apollo-input -> ../../../../apollo HID.
         set(_apollo_input_apollo_hid_candidates
+            "${CMAKE_CURRENT_SOURCE_DIR}/../apollo-hid"
             "${CMAKE_CURRENT_SOURCE_DIR}/../../apollo HID"
             "${CMAKE_CURRENT_SOURCE_DIR}/../../../apollo HID"
             "${CMAKE_CURRENT_SOURCE_DIR}/../../../../apollo HID")
         foreach(_candidate IN LISTS _apollo_input_apollo_hid_candidates)
-            if(EXISTS "${_candidate}/CMakeLists.txt" AND
-               EXISTS "${_candidate}/include/apollo/hid/client.hpp")
+            if(EXISTS "${_candidate}/include/apollo/hid/client.hpp")
                 set(APOLLO_INPUT_APOLLO_HID_DIR "${_candidate}")
                 break()
             endif()
@@ -110,7 +111,8 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/identity.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/profile.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/report.cpp"
-            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/slots.cpp")
+            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/slots.cpp"
+            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/switch_pro.cpp")
         target_include_directories(apollo-input PRIVATE
             "${APOLLO_INPUT_APOLLO_HID_DIR}/include")
         target_compile_definitions(apollo-input PRIVATE APOLLO_INPUT_WITH_APOLLO_HID=1)
@@ -124,6 +126,12 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
     endif()
 
     if(NOT _apollo_input_apollo_hid_ready)
+        if(APOLLO_INPUT_REQUIRE_APOLLO_HID)
+            message(FATAL_ERROR
+                "apollo-input: Apollo HID backend was requested but its client/core sources were not found. "
+                "Use the vendored libs/apollo-hid directory, set APOLLO_INPUT_APOLLO_HID_DIR, or disable "
+                "APOLLO_INPUT_WITH_APOLLO_HID.")
+        endif()
         message(WARNING "apollo-input: Apollo HID client not found; the Apollo HID backend will be disabled")
     endif()
 endif()

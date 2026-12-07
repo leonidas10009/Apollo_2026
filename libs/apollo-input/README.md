@@ -79,9 +79,12 @@ instance, container and pairing MAC across reconnects, so DirectInput and Steam
 bindings survive. Use `create_compatible()` only for legacy callers that do not
 need a stable identity.
 
-It needs the Apollo HID driver 0.1.0.6 or newer and the sibling `apollo HID`
-checkout. The CMake script auto-detects it or accepts
-`-DAPOLLO_INPUT_APOLLO_HID_DIR=/path/to/apollo HID`.
+It needs the Apollo HID driver 0.1.0.6 or newer. The Apollo host uses the
+vendored client/core in `libs/apollo-hid` (pinned). Standalone checkouts can use
+a sibling `apollo HID` checkout or pass
+`-DAPOLLO_INPUT_APOLLO_HID_DIR=/path/to/apollo HID`. Set
+`-DAPOLLO_INPUT_REQUIRE_APOLLO_HID=ON` in release builds so a missing backend
+fails the configure instead of silently disabling it.
 
 The backend reads the installed driver version from the PnP device property
 before opening a control handle and rejects anything older than 0.1.0.6. That

@@ -328,8 +328,9 @@ Native Linux and macOS binaries and signed installers are built locally with the
 above until Apollo-owned runners and signing credentials are configured.
 
 ### Versioning
-Apollo uses [Semantic Versioning](https://semver.org/). The current release is `1.0.4`
-(the first Apollo 2026 release was `1.0.0`), based on Sunshine `2026.1116.25010`.
+Apollo uses [Semantic Versioning](https://semver.org/). The source tree targets the `1.0.5`
+release (the last published release is `1.0.4`; the first Apollo 2026 release was `1.0.0`),
+based on Sunshine `2026.1116.25010`.
 `project(Apollo VERSION ...)` in `CMakeLists.txt` declares the release version. Builds from
 `main` use that version verbatim; feature branches append the short commit hash, and dirty
 working trees append `-dirty`.
@@ -337,10 +338,10 @@ working trees append `-dirty`.
 For CI or reproducible release builds, set both environment variables before configuring:
 
 ```bash
-BUILD_VERSION=1.0.4 BRANCH=main cmake -B build -G Ninja -S .
+BUILD_VERSION=1.0.5 BRANCH=main cmake -B build -G Ninja -S .
 ```
 
-Create the matching Git tag (`v1.0.4`) when publishing a release so the source archive and
+Create the matching Git tag (`v1.0.5`) when publishing a release so the source archive and
 the binary version stay aligned.
 
 On Windows, configure from the repository root. If the MSYS2 Git reports an error for the

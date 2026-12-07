@@ -4,11 +4,19 @@
 
 ### Windows packaging
 
-- **Apollo HID driver bundle:** the NSIS installer now ships the 0.1.5.8 UMDF2
-  package as the optional **Apollo HID Gamepad** component. `install.bat`
-  imports the bundled self-signed certificate, creates `ROOT\APOLLO_HID` with
-  `nefconc`, and the uninstaller removes both Apollo devnodes and the published
-  package. The package can still be installed separately.
+- **Apollo HID driver bundle:** the NSIS installer now ships the 0.1.5.9 UMDF2
+  package as the optional **Apollo HID Gamepad** component. The component is
+  disabled by default; the main control interface uses the production
+  `SYSTEM + Administrators` ACL. The package is development-signed, so
+  `install.bat` refuses to trust the bundled certificate unless the installer is
+  built with `-DAPOLLO_HID_BUNDLE_ALLOW_DEV_CERT=ON` or `--allow-dev-cert` is
+  passed explicitly. The installer installs the driver before starting the
+  service. The XUSB companion keeps `WD` access for `xinput1_4`.
+- **Reproducible Apollo HID build:** the client/core sources are vendored in
+  `libs/apollo-hid`; the host sets `APOLLO_INPUT_APOLLO_HID_DIR` to that copy and
+  `APOLLO_INPUT_REQUIRE_APOLLO_HID=ON`, so a clean checkout cannot silently
+  build a host without the backend. The package INF version and SHA-256 manifest
+  are checked at configure time.
 
 ### Input
 
