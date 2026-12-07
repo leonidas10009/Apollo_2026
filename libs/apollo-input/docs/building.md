@@ -6,8 +6,10 @@
 - A C++20 compiler.
 - Ninja (recommended).
 - Windows: MSYS2 UCRT64. ViGEmBus is needed for the ViGEmBus backend; the
-  Apollo HID driver 0.1.0.6+ and a sibling `apollo HID` checkout are needed for
-  the Apollo HID backend.
+  Apollo HID driver 0.1.0.6+ and the Apollo HID client/core sources are needed
+  for the Apollo HID backend. The Apollo host vendors them in
+  `libs/apollo-hid`; standalone builds can point `APOLLO_INPUT_APOLLO_HID_DIR`
+  at a checkout.
 - Linux: write access to `/dev/uinput`.
 
 ## Clone

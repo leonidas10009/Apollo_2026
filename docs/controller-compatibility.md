@@ -77,7 +77,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox uses native XUSB/XInput | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite use the **XUSB/XInput companion**; the 17-byte HID profiles are diagnostic | Apollo HID driver 0.1.5.8 (protocol 3) |
+| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox uses native XUSB/XInput | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite use the **XUSB/XInput companion**; the 17-byte HID profiles are diagnostic | Apollo HID driver 0.1.5.9 packaged (protocol 3; 0.1.0.6+ supported) |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -373,7 +373,7 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
       with `find_package(apollo-input)` links correctly.
 - [x] Driver version probe rejects 0.1.0.5 without opening a control handle.
 - [x] Profile registry and report encoders for all built-in profiles.
-- [x] Apollo HID multi-pad test on hardware (8 generic, 4 DS4; driver 0.1.5.8).
+- [x] Apollo HID multi-pad test on hardware (8 generic, 4 DS4; driver 0.1.5.8, historical).
 - [ ] Validate DS5/Edge, Switch Pro and Steam compatibility descriptors.
 - [x] Xbox 360/One/Series/Elite XUSB/XInput path (standalone and Fritchii mapping).
 - [ ] Apollo host integration hardware test with `gamepad_driver = apollohid` in a real game.

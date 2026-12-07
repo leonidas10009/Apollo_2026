@@ -44,7 +44,7 @@ El perfil Xbox 360 usa el companion XUSB/XInput (`045E:028E`). Los perfiles Xbox
 
 ## Verificación antes de ampliar el soporte
 
-- [x] CMake configura el backend Apollo HID desde el checkout hermano.
+- [x] CMake configura el backend Apollo HID desde la copia vendorizada `libs/apollo-hid` (o `APOLLO_INPUT_APOLLO_HID_DIR` en builds independientes).
 - [x] Build Windows del ejecutable Apollo.
 - [x] Build de producción de la Web UI.
 - [x] La opción de driver y los perfiles aparecen en configuración.

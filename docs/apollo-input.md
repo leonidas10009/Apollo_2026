@@ -137,7 +137,7 @@ motion, paddles and misc buttons reported by the client.
 
 | Backend | Platform | Profiles | IMU | Touchpad | Feedback | Notes |
 |---|---|---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; Switch/Steam use compatibility HID descriptors; Xbox uses native XUSB/XInput | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.8 validated. Xbox 360/One/Series/Elite use the XUSB companion |
+| Apollo HID | Windows | All built-in profiles; Switch/Steam use compatibility HID descriptors; Xbox uses native XUSB/XInput | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.9 packaged. Xbox 360/One/Series/Elite use the XUSB companion |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; others via `create_compatible()` | DS4 | DS4 | Rumble, DS4 lightbar | Requires the ViGEmBus driver |
 | uinput | Linux | All built-in profiles | No | No | Not implemented | Requires `/dev/uinput` access |
 | null | All | All | No | No | No | Does nothing; useful for tests |
@@ -192,15 +192,16 @@ auto backend = apollo::input::create_backend(apollo::input::BackendKind::apollo_
 ```
 
 The Apollo host exposes this backend as `gamepad_driver = apollohid`; it is
-explicitly selected and is not included in the existing `all` policy. Apollo HID
-requires the driver package and its client/core source tree; CMake auto-detects
-the sibling `apollo HID` checkout or accepts `APOLLO_INPUT_APOLLO_HID_DIR`. That
-source tree is private and is not included in this repository, so a standalone
-clone disables this optional backend unless the path is supplied. When enabled,
-the backend compiles the client/core sources into `libapollo-input`, so the
-library archive needs no separate Apollo HID client library. The Windows
-installer bundles the UMDF2 driver package as the optional **Apollo HID
-Gamepad** component; the package can also be installed separately.
+explicitly selected and is not included in the existing `all` policy. The host
+pins the Apollo HID client/core 0.7.5 in `libs/apollo-hid`; standalone builds
+can override it with `APOLLO_INPUT_APOLLO_HID_DIR`, and release builds set
+`APOLLO_INPUT_REQUIRE_APOLLO_HID=ON` so a missing backend fails configure
+instead of being silently disabled. When enabled, the backend compiles the
+client/core sources into `libapollo-input`, so the library archive needs no
+separate Apollo HID client library. The Windows installer bundles the 0.1.5.9
+UMDF2 driver package as the optional **Apollo HID Gamepad** component, disabled
+by default; the development-signed package requires `--allow-dev-cert`. The
+package can also be installed separately.
 
 The host maps Moonlight buttons, axes, triggers, touchpad and motion events to
 ApolloInput devices and routes rumble/LED feedback back to the client. Battery
