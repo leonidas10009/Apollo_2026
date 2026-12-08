@@ -11,7 +11,7 @@
 
 This document studies the controllers that the Apollo host can expose to games
 through the standalone `apollo-input` library, released as **ApolloInput Nova
-0.4.0**. It covers:
+0.4.1**. It covers:
 
 - virtual controller profiles created on the host,
 - the Windows Apollo HID (UMDF2 + VHF), Windows ViGEmBus and Linux uinput
@@ -174,15 +174,19 @@ available in the controller tester.
 |---|---|
 | Xbox family, no paddles | `xbox_series` |
 | Xbox family with paddles | `xbox_elite` |
-| PlayStation without touchpad/motion | `dualshock4` |
-| PlayStation with touchpad/motion | `dualsense` |
+| PlayStation without paddles | `dualshock4` |
 | PlayStation with paddles | `dualsense_edge` |
 | Nintendo | `switch_pro` |
 | Steam Controller with touchpad/motion | `steam_controller` |
 | Steam Deck with touchpad/motion/paddles | `steam_deck` |
-| Unknown with touchpad/motion | `dualsense` |
+| Unknown with touchpad/motion | `dualshock4` |
 | Unknown with paddles, no touchpad/motion | `xbox_elite` |
 | Unknown, no advanced capabilities | `xbox_series` |
+
+The client protocol reports only the PlayStation family, not the exact model.
+Automatic selection therefore uses the DualShock 4 identity for PlayStation
+pads instead of guessing DualSense from touchpad or motion support. Select
+`ds5`/`ds5_edge` explicitly to expose adaptive triggers and Edge paddles.
 
 Streaming hosts should combine this recommendation with
 `Backend::create_compatible()` so the host still creates a working controller
@@ -344,7 +348,7 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
 
 1. **ApolloInput Nova 0.2.0**: profile model, aliases, recommendation, fallback,
    profile-aware uinput, ViGEm capability reporting. *(done)*
-2. **ApolloInput Nova 0.4.0**: Apollo HID backend, one client handle per device,
+2. **ApolloInput Nova 0.4.1**: Apollo HID backend, one client handle per device,
    DS4 touchpad/IMU/battery/feedback, stable identity, XUSB/XInput and explicit
    backend selection. *(current)*
 3. **Apollo host integration**: explicit `gamepad_driver = apollohid`, per-profile

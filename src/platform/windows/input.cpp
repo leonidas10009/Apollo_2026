@@ -790,9 +790,16 @@ namespace platf {
    * @param slot Per-controller Apollo HID state.
    */
   void bind_apollo_gamepad_feedback(input_raw_t::apollo_gamepad_t &slot) {
-    slot.device->set_feedback_callback([&slot](const apollo::input::Feedback &feedback) {
-      apollo_feedback(slot.feedback_queue, slot.client_relative_index, feedback);
-    });
+    // Capture a snapshot instead of the slot itself: rebind_gamepad() replaces
+    // these fields from the host thread while the backend feedback thread may
+    // still invoke the previous callback. Holding a reference to the slot would
+    // race on the shared_ptr and client index.
+    const auto feedback_queue = slot.feedback_queue;
+    const auto client_relative_index = slot.client_relative_index;
+    slot.device->set_feedback_callback(
+      [feedback_queue, client_relative_index](const apollo::input::Feedback &feedback) {
+        apollo_feedback(feedback_queue, client_relative_index, feedback);
+      });
     if (slot.feedback_queue && slot.device->info().capabilities.imu) {
       slot.feedback_queue->raise(gamepad_feedback_msg_t::make_motion_event_state(slot.client_relative_index, LI_MOTION_TYPE_ACCEL, 100));
       slot.feedback_queue->raise(gamepad_feedback_msg_t::make_motion_event_state(slot.client_relative_index, LI_MOTION_TYPE_GYRO, 100));

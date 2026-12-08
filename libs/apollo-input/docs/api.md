@@ -253,9 +253,11 @@ bool controller_family_from_string(const std::string &name,
                                    ControllerFamily &family);
 ```
 
-`recommended_profile()` picks the most capable profile for the reported
-controller. `profile_compatibility_chain()` returns the requested profile
-followed by simpler substitutes.
+`recommended_profile()` picks the most compatible profile for the reported
+controller. The client protocol only reports the PlayStation family, so
+PlayStation pads and unknown pads with touchpad/motion select `dualshock4`;
+DualSense is an explicit profile. `profile_compatibility_chain()` returns the
+requested profile followed by simpler substitutes.
 
 Example chains:
 

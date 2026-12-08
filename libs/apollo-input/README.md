@@ -5,7 +5,7 @@
 
 **ApolloInput Nova** is a standalone, MIT-licensed C++ library for creating
 virtual gamepads. It is the reusable input layer extracted from Apollo 2026.
-Current version: **0.4.0**.
+Current version: **0.4.1**.
 
 It includes:
 

@@ -308,11 +308,14 @@ namespace apollo::input {
       case ControllerFamily::xbox:
         return controller.has_paddles ? Profile::xbox_elite : Profile::xbox_series;
       case ControllerFamily::playstation:
+        // The Moonlight/GameStream controller-arrival packet only reports the
+        // PlayStation family; it cannot distinguish a DualShock 4 from a
+        // DualSense. Prefer the DualShock 4 identity for automatic selection:
+        // it matches a PS4 client and the compatibility profile games and
+        // emulators expect. DualSense stays available as an explicit profile,
+        // and paddles still select the Edge variant.
         if (controller.has_paddles) {
           return Profile::dualsense_edge;
-        }
-        if (controller.has_touchpad || controller.has_motion) {
-          return Profile::dualsense;
         }
         return Profile::dualshock4;
       case ControllerFamily::nintendo:
@@ -326,7 +329,10 @@ namespace apollo::input {
           return controller.has_touchpad || controller.has_motion ? Profile::dualsense_edge : Profile::xbox_elite;
         }
         if (controller.has_touchpad || controller.has_motion) {
-          return Profile::dualsense;
+          // Unknown PlayStation-style pads are more likely a DualShock 4. Do
+          // not guess DualSense from capabilities alone; the user can select
+          // the ds5 profile explicitly.
+          return Profile::dualshock4;
         }
         return controller.misc_buttons > 1 ? Profile::switch_pro : Profile::xbox_series;
     }

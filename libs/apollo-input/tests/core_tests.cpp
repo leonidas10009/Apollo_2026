@@ -305,7 +305,9 @@ namespace {
     controller.family = ControllerFamily::playstation;
     CHECK(apollo::input::recommended_profile(controller) == Profile::dualshock4);
     controller.has_touchpad = true;
-    CHECK(apollo::input::recommended_profile(controller) == Profile::dualsense);
+    // The GameStream arrival packet cannot distinguish DS4 from DS5, so
+    // automatic selection keeps the compatible DualShock 4 identity.
+    CHECK(apollo::input::recommended_profile(controller) == Profile::dualshock4);
     controller.has_paddles = true;
     CHECK(apollo::input::recommended_profile(controller) == Profile::dualsense_edge);
 
@@ -326,7 +328,7 @@ namespace {
     controller = {};
     CHECK(apollo::input::recommended_profile(controller) == Profile::xbox_series);
     controller.has_touchpad = true;
-    CHECK(apollo::input::recommended_profile(controller) == Profile::dualsense);
+    CHECK(apollo::input::recommended_profile(controller) == Profile::dualshock4);
     controller.has_paddles = true;
     CHECK(apollo::input::recommended_profile(controller) == Profile::dualsense_edge);
   }

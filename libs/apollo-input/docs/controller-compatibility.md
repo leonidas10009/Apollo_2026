@@ -4,7 +4,7 @@
 
 This document studies the controllers that the Apollo host can expose to games
 through the standalone `apollo-input` library, released as **ApolloInput Nova
-0.4.0**. It covers:
+0.4.1**. It covers:
 
 - virtual controller profiles created on the host,
 - the Windows Apollo HID (UMDF2 + VHF), Windows ViGEmBus and Linux uinput
@@ -120,15 +120,20 @@ available in the controller tester.
 |---|---|
 | Xbox family, no paddles | `xbox_series` |
 | Xbox family with paddles | `xbox_elite` |
-| PlayStation without touchpad/motion | `dualshock4` |
-| PlayStation with touchpad/motion | `dualsense` |
+| PlayStation without paddles | `dualshock4` |
 | PlayStation with paddles | `dualsense_edge` |
 | Nintendo | `switch_pro` |
 | Steam Controller with touchpad/motion | `steam_controller` |
 | Steam Deck with touchpad/motion/paddles | `steam_deck` |
-| Unknown with touchpad/motion | `dualsense` |
+| Unknown with touchpad/motion | `dualshock4` |
 | Unknown with paddles, no touchpad/motion | `xbox_elite` |
 | Unknown, no advanced capabilities | `xbox_series` |
+
+The Moonlight/GameStream arrival packet reports only the PlayStation family, not
+the exact model. Automatic selection therefore uses the compatible DualShock 4
+identity for PlayStation pads and never guesses DualSense from touchpad or
+motion capabilities. DualSense and DualSense Edge remain available as explicit
+profiles (`ds5`, `ds5_edge`).
 
 Streaming hosts should combine this recommendation with
 `Backend::create_compatible()` so the host still creates a working controller

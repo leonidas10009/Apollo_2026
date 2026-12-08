@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Automatic profile selection no longer guesses DualSense from touchpad or
+  motion support. PlayStation-family and unknown touchpad/motion controllers
+  now select DualShock 4, because the GameStream arrival packet does not
+  distinguish a DualShock 4 from a DualSense. `ds5` and `ds5_edge` remain
+  explicit choices.
+
 ## 0.4.0 — 2026-12-06
 
 - Xbox 360/One/Series/Elite now create a native XUSB/XInput pad through the

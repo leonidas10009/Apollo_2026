@@ -244,6 +244,20 @@ TEST_F(ConfigPersistenceTest, AcceptsAllGamepadProfilesAcrossRepeatedConfigurati
   }
 }
 
+#ifdef _WIN32
+TEST_F(ConfigPersistenceTest, KeepsXbox360ProfileSelectedForApolloHid) {
+  const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
+  ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);
+  config::stream.file_apps = apps_file.string();
+
+  config::input.gamepad_driver = config::GAMEPAD_DRIVER_APOLLOHID;
+  config::input.gamepad = "auto";
+  config::apply_config_for_test("gamepad = x360\n");
+  EXPECT_EQ(config::input.gamepad_driver, config::GAMEPAD_DRIVER_APOLLOHID);
+  EXPECT_EQ(config::input.gamepad, "x360");
+}
+#endif
+
 TEST_F(ConfigPersistenceTest, ParsesGamepadDeadzoneOptions) {
   const auto apps_file = config_file().parent_path() / "sunshine_test_config_apps.json";
   ASSERT_EQ(file_handler::write_file(apps_file.string().c_str(), "{}"), 0);

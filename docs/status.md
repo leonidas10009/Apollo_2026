@@ -1,22 +1,28 @@
 # Apollo 2026 — current status
 
-> Last updated: **2026-12-07**.
+> Last updated: **2026-12-08**.
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
 >
-> **Current machine state (2026-12-07):** `ApolloService` is
+> **Current machine state (2026-12-08):** `ApolloService` is
 > **Running / Automatic**; ports `47984/47989/47990/48010` are listening and
 > the Web UI on 47990 returns **401** unauthenticated. The Apollo HID driver
 > **0.1.5.9** is installed (`ROOT\SYSTEM\0001 = OK`, local self-signed dev
-> certificate; live package keeps the development ACL). Conformance
-> **92/92 + fuzz 5.000** was run against 0.1.5.7; **0 Apollo phantoms** remain.
-> **DualSense virtual validated in an emulator and Ghost
-> of Tsushima on 2026-12-05** (user report). The deployed host is the corrected
-> **XUSB/reaper build**, SHA-256 `396336D6...7346F3`, 238.844.749 B (it still
-> reports `1.0.4-dirty` because it predates the 1.0.5 version bump), with
-> `gamepad = xone`. **XUSB standalone** works: identity `045E:02E0` for the
-> `xone` profile, `XInputGetState(0)=0` when no physical pad occupies slot 0,
-> packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad.
+> certificate; live package keeps the development ACL). The deployed host is
+> now **1.0.6-dirty**, SHA-256 `AB227D57...5284296`, 238.845.775 B. It fixes
+> automatic PlayStation selection (DualShock 4 instead of DualSense, because
+> the client packet does not distinguish DS4/DS5), accepts `gamepad = x360`
+> with Apollo HID, and captures the Apollo HID feedback queue by value. Host
+> suite **974 tests / 960 pass / 14 skipped / 0 failed**; ApolloInput core
+> tests pass. The previous 1.0.4 live binary is backed up in
+> `deploy-backups\manual-2026-12-08-ds4-auto`. The machine keeps
+> `gamepad = xone` globally and per-app `gamepad = auto` for RetroBat.
+> Conformance **92/92 + fuzz 5.000** was run against 0.1.5.7; **0 Apollo
+> phantoms** remain. **DualSense virtual validated in an emulator and Ghost
+> of Tsushima on 2026-12-05** (user report). **XUSB standalone** works:
+> identity `045E:02E0` for the `xone` profile, `XInputGetState(0)=0` when no
+> physical pad occupies slot 0, packets, rumble and LED;
+> `XInputGetCapabilitiesEx` matches the physical pad.
 > **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; a real emulator/game
 > session and Steam validation remain pending. The A/B swap was the BSP-D8
 > Switch layout, not Apollo. See the sibling
@@ -35,7 +41,7 @@
 | Item | Value |
 |---|---|
 | Product | Apollo 2026 |
-| Version | **1.0.4 published**; **1.0.5 release candidate (not published)** |
+| Version | **1.0.4 published**; **1.0.5 release candidate (not published)**; **1.0.6 local fix deployed 2026-12-08 (not published)** |
 | Upstream base | Sunshine `2026.1116.25010` (`5716a2ac`) |
 | Git tag | **`v1.0.4`**; `v1.0.5` not created |
 | GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.4 |
@@ -124,6 +130,7 @@ Built from commit `9ba0cb3799d62573c0fefa1d878a2c524461bfb0` with a clean tree:
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
+| Current state (2026-12-08) | Host **1.0.6-dirty** deployed: SHA-256 `AB227D575DB0D6F71C83931A5B3FD1E16797964735FDA789B5594ACDF5284296`, 238.845.775 B; `ApolloService` Running/Automatic, four ports listening, `Apollo HID gamepad driver is available`. Host CTest **974 tests / 960 pass / 14 skipped / 0 failed**; ApolloInput core tests pass. Automatic PlayStation clients now select **DualShock 4** (not DualSense), `gamepad = x360` is accepted with `apollohid`, and the Apollo HID feedback callback no longer races `rebind_gamepad()`. Driver 0.1.5.9 remains OK; cleanup dry-run reports 0 non-present Apollo devnodes and 0 orphans. Previous live binary `396336D6...7346F3` backed up in `deploy-backups\manual-2026-12-08-ds4-auto` |
 | Current state (2026-12-07) | Apollo HID **0.1.5.9** installed and `OK` (`ROOT\SYSTEM\0001`, development ACL); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **0 remaining Apollo phantoms**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; final host suite **972 tests / 958 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending. Test signing set to **No** on 2026-12-06 (reboot pending); Secure Boot remains **off** |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |

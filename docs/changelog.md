@@ -20,6 +20,17 @@
 
 ### Input
 
+- **PS4 clients no longer become PS5 pads in automatic mode.** The GameStream
+  arrival packet reports the PlayStation family but not the exact model. Apollo
+  now selects DualShock 4 for PlayStation clients (and unknown touchpad/motion
+  pads) instead of inferring DualSense from capabilities. `ds5`/`ds5_edge`
+  remain explicit selections. The libvirtualhid path uses the same rule.
+- **Xbox 360 is selectable with the Apollo HID driver.** `gamepad = x360` is no
+  longer rewritten to `auto`; Apollo HID already serves it through the
+  XUSB/XInput companion with the compatible `045E:028E` identity.
+- **Apollo HID feedback callback snapshot.** The backend callback now captures
+  the feedback queue and client index by value, removing the race with
+  `rebind_gamepad()` during a resumed session.
 - Fixed inverted Y axes on Apollo HID virtual gamepads. Sunshine/Moonlight sends
   XInput convention (positive Y is up) while ApolloInput uses the native HID
   convention (positive Y is down); both left and right Y axes are now converted

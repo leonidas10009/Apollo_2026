@@ -204,8 +204,8 @@ namespace platf::virtualhid {
       }
 
       if (metadata.type == LI_CTYPE_PS) {
-        BOOST_LOG(info) << "Gamepad will be DualSense controller (auto-selected by client-reported type)"sv;
-        return profile_for_name("ds5"sv);
+        BOOST_LOG(info) << "Gamepad will be DualShock 4 controller (auto-selected by client-reported type)"sv;
+        return profile_for_name("ds4"sv);
       }
       if (metadata.type == LI_CTYPE_NINTENDO) {
         BOOST_LOG(info) << "Gamepad will be Nintendo Switch Pro controller (auto-selected by client-reported type)"sv;
@@ -216,16 +216,16 @@ namespace platf::virtualhid {
         return profile_for_name("xseries"sv);
       }
       if (metadata.type == LI_CTYPE_STEAM) {
-        BOOST_LOG(info) << "Gamepad will be DualSense controller (auto-selected by Steam Controller type)"sv;
-        return profile_for_name("ds5"sv);
+        BOOST_LOG(info) << "Gamepad will be DualShock 4 controller (auto-selected by Steam Controller type)"sv;
+        return profile_for_name("ds4"sv);
       }
       if (config::input.motion_as_ds4 && (metadata.capabilities & (LI_CCAP_ACCEL | LI_CCAP_GYRO))) {
-        BOOST_LOG(info) << "Gamepad will be DualSense controller (auto-selected by motion sensor presence)"sv;
-        return profile_for_name("ds5"sv);
+        BOOST_LOG(info) << "Gamepad will be DualShock 4 controller (auto-selected by motion sensor presence)"sv;
+        return profile_for_name("ds4"sv);
       }
       if (config::input.touchpad_as_ds4 && (metadata.capabilities & LI_CCAP_TOUCHPAD)) {
-        BOOST_LOG(info) << "Gamepad will be DualSense controller (auto-selected by touchpad presence)"sv;
-        return profile_for_name("ds5"sv);
+        BOOST_LOG(info) << "Gamepad will be DualShock 4 controller (auto-selected by touchpad presence)"sv;
+        return profile_for_name("ds4"sv);
       }
 
       BOOST_LOG(info) << "Gamepad will be Xbox Series controller (default)"sv;

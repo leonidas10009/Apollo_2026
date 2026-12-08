@@ -2024,10 +2024,6 @@ namespace config {
       BOOST_LOG(warning) << "Gamepad type '"sv << input.gamepad << "' is not supported by ViGEmBus; using automatic selection"sv;
       input.gamepad = "auto";
     }
-    if (input.gamepad_driver == GAMEPAD_DRIVER_APOLLOHID && input.gamepad == "x360"sv) {
-      BOOST_LOG(warning) << "Apollo HID does not expose an Xbox 360 profile; using automatic profile selection"sv;
-      input.gamepad = "auto";
-    }
 #endif
     bool_f(vars, "ds4_back_as_touchpad_click", input.ds4_back_as_touchpad_click);
     bool_f(vars, "motion_as_ds4", input.motion_as_ds4);

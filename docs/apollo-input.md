@@ -26,7 +26,7 @@ The library does **not** contain Apollo headers, configuration or protocol code.
 
 ## Current status
 
-- Version: **0.4.0** (ApolloInput Nova).
+- Version: **0.4.1** (ApolloInput Nova).
 - License: **MIT**.
 - Location: `libs/apollo-input`.
 - Windows backend: **Apollo HID** (native UMDF2 + VHF, all built-in profiles,
@@ -131,7 +131,10 @@ profile change intentionally gets a new identity. The host wires this in
 `alloc_gamepad()` with `pad/<profile>/<globalIndex>`.
 
 `recommended_profile()` chooses a profile from the controller family, touchpad,
-motion, paddles and misc buttons reported by the client.
+motion, paddles and misc buttons reported by the client. PlayStation family and
+unknown touchpad/motion pads map to `dualshock4`, because the arrival packet
+does not distinguish a DualShock 4 from a DualSense; DualSense remains an
+explicit profile.
 
 ## Backend matrix
 
@@ -221,7 +224,7 @@ ViGEmBus driver. It supports:
 
 ViGEmBus is **end-of-life** (last release 1.22.0, 2023) but remains signed and
 works on Windows 10/11. It does not expose Xbox One/Series, DualSense or Switch Pro
-profiles, and it does not implement adaptive triggers. ApolloInput Nova 0.4.0
+profiles, and it does not implement adaptive triggers. ApolloInput Nova 0.4.1
 reports accurate capabilities for the profile it actually emulates and falls back
 through `create_compatible()` instead of failing the virtual pad creation.
 
@@ -367,7 +370,7 @@ The recommended path is:
 | 5 | SDL3 test/preview backend | Planned |
 | 6 | Linux UHID (DualSense/Switch Pro/IMU) | Planned |
 | 7 | macOS IOHID/DriverKit | Future project |
-| 8 | Adaptive triggers and full feedback parity | **Partial (0.4.0):** DS4/DS5 raw blocks, off effect and rumble stops through the host; stable Apollo identity wired in the host; Xbox profiles use native XUSB/XInput; Android TV BT experimental; game/hardware validation pending |
+| 8 | Adaptive triggers and full feedback parity | **Partial (0.4.1):** DS4/DS5 raw blocks, off effect and rumble stops through the host; stable Apollo identity wired in the host; Xbox profiles use native XUSB/XInput; Android TV BT experimental; game/hardware validation pending |
 
 ## Build
 
@@ -454,7 +457,7 @@ controller to a virtual one, forwards rumble and runs a visible self-test.
 
 The library and the host patch are separate deliverables:
 
-- `libs/apollo-input` contains the 0.4.0 library and its tester.
+- `libs/apollo-input` contains the 0.4.1 library and its tester.
 - `apollo-streaming-precision-0.2.0.patch` adds the precision path to the Apollo
   host (`src/config.cpp`, `src/input.cpp`,
   `src/platform/virtualhid_input.cpp`, `src/platform/windows/input.cpp`).

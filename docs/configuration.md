@@ -585,8 +585,11 @@ the ViGEmBus/libvirtualhid path for gamepads on this host (legacy, Code 10 risk)
         <td>Description</td>
         <td colspan="2">
             The type of gamepad to emulate on the host. Automatic selection uses the controller type
-            reported by the client. If the type is unknown, Apollo can select a PlayStation-style
-            controller from reported motion or touchpad support; otherwise it uses an Xbox-style controller.
+            reported by the client. The client protocol reports the PlayStation family but not the exact
+            model, so PlayStation pads default to a DualShock 4 identity; select <code>ds5</code> or
+            <code>ds5_edge</code> explicitly for DualSense features. If the type is unknown, Apollo can
+            select a DualShock 4 from reported motion or touchpad support; otherwise it uses an Xbox-style
+            controller.
             @note{When gamepad_driver is `vigembus` on Windows, only auto, x360, and ds4 are available.}
             @note{When gamepad_driver is `apollohid` on Windows, x360, xone, xseries and xbox_elite use the native XUSB/XInput companion; generic, DS4/DS5/Edge, Switch Pro and Steam Controller/Deck use HID profiles. Do not use ViGEmBus/libvirtualhid (legacy).}
         </td>
