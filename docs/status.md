@@ -62,7 +62,8 @@
 > hypothesis: the client controller input is not reaching Apollo (the pad is
 > created from the arrival/capabilities packet even when the client controller
 > is disconnected or not forwarded). Full evidence and next steps:
-> `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`.
+> `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`. WIP commits (not pushed):
+> `_update/Apollo-git` `9e83019e`, `apollo HID` `21a6bcf`.
 >
 > **Test signing (2026-12-06):** this machine had **test signing enabled**; it
 > was set to **No** with `bcdedit /set {current} testsigning off` and takes

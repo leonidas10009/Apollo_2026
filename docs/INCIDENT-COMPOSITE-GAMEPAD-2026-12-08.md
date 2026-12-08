@@ -141,9 +141,9 @@ Build verification for 1.0.7:
    USB controller to the client; rule out the Artemis gamepad announcement and
    input forwarding paths.
 
-## Applied changes / uncommitted work
+## Applied changes / work state
 
-### Host repo `_update/Apollo-git` (dirty, not committed)
+### Host repo `_update/Apollo-git` (WIP commit `9e83019e`, not pushed)
 
 - `CMakeLists.txt`: version 1.0.7.
 - `package.json`: version 1.0.7.
@@ -163,7 +163,7 @@ Build verification for 1.0.7:
 - Docs: `docs/changelog.md`, `docs/controller-compatibility.md`,
   `docs/status.md`, `libs/apollo-input/CHANGELOG.md`.
 
-### `apollo HID` checkout (dirty, not committed)
+### `apollo HID` checkout (WIP commit `21a6bcf`, not pushed)
 
 - Same two XUSB files (`include/apollo/hid/xusb360.hpp`,
   `src/client/xusb360_win32.cpp`) as the vendored copy. These are **not** what
