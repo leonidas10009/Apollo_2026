@@ -20,6 +20,13 @@
 
 ### Input
 
+- **Xbox controllers are now composite HID + XUSB/XInput pads.** A physical
+  Xbox controller exposes a HID collection for SDL/DirectInput and an XUSB
+  interface for XInput. The virtual pad previously exposed only XUSB, so
+  RetroBat/EmulationStation (SDL2) could not enumerate it even though XInput
+  games could. The Apollo HID backend now creates both siblings under one
+  container GUID, submits the same state to both, and deduplicates feedback.
+  This keeps every input API working without forcing a DS4 profile.
 - **PS4 clients no longer become PS5 pads in automatic mode.** The GameStream
   arrival packet reports the PlayStation family but not the exact model. Apollo
   now selects DualShock 4 for PlayStation clients (and unknown touchpad/motion

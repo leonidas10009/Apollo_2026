@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(apollo-input VERSION 0.4.1 LANGUAGES CXX)
+project(apollo-input VERSION 0.4.2 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)

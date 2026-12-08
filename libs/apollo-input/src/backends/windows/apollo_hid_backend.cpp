@@ -334,6 +334,79 @@ namespace apollo::input::detail {
     }
 
     /**
+     * @brief Derive the same container GUID as the HID driver from a serial.
+     *
+     * The HID driver hashes the 16-byte serial with the Apollo identity
+     * namespace and then derives the VHF container from that identity. The
+     * XUSB sibling must use exactly the same GUID so Windows groups both
+     * interfaces of one logical controller in one container.
+     *
+     * @param serial 16-byte serial passed to the HID CreateRequest.
+     * @return Container GUID matching the HID child.
+     */
+    GUID make_container_id(const std::array<std::uint8_t, 16> &serial) {
+      const auto identity = hid::make_identity_id(
+        std::span<const std::uint8_t>(serial.data(), serial.size()));
+      constexpr std::string_view container_namespace = "APOLLO-HID/container/v1";
+      std::uint64_t first = 1469598103934665603ULL;
+      std::uint64_t second = 0x84222325CBF29CE4ULL;
+      const auto consume = [&first, &second](std::uint8_t byte) {
+        first ^= byte;
+        first *= 1099511628211ULL;
+        second ^= static_cast<std::uint64_t>(byte) + 0x9E3779B97F4A7C15ULL;
+        second *= 1099511628211ULL;
+      };
+      for (const auto byte : container_namespace) {
+        consume(static_cast<std::uint8_t>(byte));
+      }
+      consume(0);
+      for (const auto byte : identity.bytes) {
+        consume(byte);
+      }
+
+      GUID guid {};
+      guid.Data1 = static_cast<unsigned long>(first >> 32);
+      guid.Data2 = static_cast<unsigned short>(first >> 16);
+      guid.Data3 = static_cast<unsigned short>(first);
+      for (std::size_t index = 0; index < 8; ++index) {
+        guid.Data4[index] = static_cast<unsigned char>(second >> (8 * index));
+      }
+      guid.Data3 = static_cast<unsigned short>((guid.Data3 & 0x0FFFU) | 0x5000U);
+      guid.Data4[0] = static_cast<unsigned char>((guid.Data4[0] & 0x3FU) | 0x80U);
+      return guid;
+    }
+
+    /**
+     * @brief Compare two feedback payloads for duplicate suppression.
+     *
+     * A physical Xbox pad exposes both HID and XUSB interfaces. Games may send
+     * the same rumble/LED output through both, so the composite device
+     * forwards only the first copy within a short window.
+     *
+     * @param left First feedback payload.
+     * @param right Second feedback payload.
+     * @return True when every observable field is equal.
+     */
+    bool same_feedback(const Feedback &left, const Feedback &right) {
+      return left.type == right.type &&
+             left.low_frequency == right.low_frequency &&
+             left.high_frequency == right.high_frequency &&
+             left.left_trigger_rumble == right.left_trigger_rumble &&
+             left.right_trigger_rumble == right.right_trigger_rumble &&
+             left.led_red == right.led_red &&
+             left.led_green == right.led_green &&
+             left.led_blue == right.led_blue &&
+             left.player_leds == right.player_leds &&
+             left.trigger == right.trigger &&
+             left.trigger_mode == right.trigger_mode &&
+             left.trigger_valid_flags == right.trigger_valid_flags &&
+             left.left_trigger_effect.mode == right.left_trigger_effect.mode &&
+             left.left_trigger_effect.parameters == right.left_trigger_effect.parameters &&
+             left.right_trigger_effect.mode == right.right_trigger_effect.mode &&
+             left.right_trigger_effect.parameters == right.right_trigger_effect.parameters;
+    }
+
+    /**
      * @brief Check whether an XInput slot is free before creating an XUSB pad.
      *
      * XUSB slots are global. A physical Xbox 360 pad, ViGEmBus or another
@@ -856,6 +929,147 @@ namespace apollo::input::detail {
     };
 
     /**
+     * @brief One logical Xbox controller with HID and XUSB interfaces.
+     *
+     * A physical Xbox controller exposes a HID collection for SDL/DirectInput
+     * and an XUSB interface for XInput. The Apollo XUSB companion alone only
+     * provides the latter, which is why SDL2/EmulationStation cannot enumerate
+     * it. This composite owns both siblings, submits the same state to both,
+     * and gives them the same container GUID so Windows groups them into one
+     * device. Feedback is deduplicated because games may send the same rumble
+     * or LED output through either interface.
+     */
+    class CompositeXboxDevice final: public Device {
+    public:
+      /**
+       * @brief Construct a composite Xbox device.
+       *
+       * @param hid HID sibling, or null when it could not be created.
+       * @param xusb XUSB sibling.
+       * @param info Public device information.
+       */
+      CompositeXboxDevice(std::unique_ptr<Device> hid,
+                          std::unique_ptr<Device> xusb,
+                          DeviceInfo info):
+          hid_(std::move(hid)),
+          xusb_(std::move(xusb)),
+          info_(std::move(info)) {}
+
+      ~CompositeXboxDevice() override {
+        disconnect();
+      }
+
+      CompositeXboxDevice(const CompositeXboxDevice &) = delete;
+      CompositeXboxDevice &operator=(const CompositeXboxDevice &) = delete;
+
+      const DeviceInfo &info() const override {
+        return info_;
+      }
+
+      bool connected() const override {
+        return connected_.load(std::memory_order_relaxed) &&
+               ((hid_ && hid_->connected()) || (xusb_ && xusb_->connected()));
+      }
+
+      bool update(const GamepadState &state) override {
+        if (!connected()) {
+          return false;
+        }
+
+        bool accepted = false;
+        if (hid_) {
+          accepted = hid_->update(state) || accepted;
+        }
+        if (xusb_) {
+          accepted = xusb_->update(state) || accepted;
+        }
+        return accepted;
+      }
+
+      void set_deadzone(const AnalogDeadzone &deadzone) override {
+        if (hid_) {
+          hid_->set_deadzone(deadzone);
+        }
+        if (xusb_) {
+          xusb_->set_deadzone(deadzone);
+        }
+      }
+
+      bool update_touchpad(const TouchpadState &state) override {
+        return hid_ && hid_->update_touchpad(state);
+      }
+
+      bool update_imu(const ImuSample &sample) override {
+        return hid_ && hid_->update_imu(sample);
+      }
+
+      void set_feedback_callback(FeedbackCallback callback) override {
+        {
+          std::lock_guard lock(feedback_mutex_);
+          feedback_ = callback;
+        }
+
+        auto forward = [this](const Feedback &feedback) {
+          deliver(feedback);
+        };
+        if (hid_) {
+          hid_->set_feedback_callback(forward);
+        }
+        if (xusb_) {
+          xusb_->set_feedback_callback(forward);
+        }
+      }
+
+      void disconnect() override {
+        if (!connected_.exchange(false)) {
+          return;
+        }
+
+        if (hid_) {
+          hid_->disconnect();
+        }
+        if (xusb_) {
+          xusb_->disconnect();
+        }
+      }
+
+    private:
+      /**
+       * @brief Forward feedback from either sibling at most once.
+       *
+       * @param feedback Feedback payload.
+       */
+      void deliver(const Feedback &feedback) {
+        FeedbackCallback callback;
+        {
+          std::lock_guard lock(feedback_mutex_);
+          if (!feedback_) {
+            return;
+          }
+
+          const auto now = std::chrono::steady_clock::now();
+          if (last_feedback_ && same_feedback(*last_feedback_, feedback) &&
+              now - last_feedback_time_ < std::chrono::milliseconds(50)) {
+            return;
+          }
+          last_feedback_ = feedback;
+          last_feedback_time_ = now;
+          callback = feedback_;
+        }
+        callback(feedback);
+      }
+
+      std::unique_ptr<Device> hid_;  ///< HID sibling for SDL/DirectInput.
+      std::unique_ptr<Device> xusb_;  ///< XUSB sibling for XInput.
+      DeviceInfo info_;  ///< Public device information.
+      std::atomic<bool> connected_ {true};  ///< Lifecycle state.
+      std::mutex feedback_mutex_;  ///< Protects feedback routing state.
+      FeedbackCallback feedback_;  ///< Client feedback callback.
+      std::optional<Feedback> last_feedback_;  ///< Last forwarded payload.
+      std::chrono::steady_clock::time_point last_feedback_time_ {};  ///< Last forward time.
+    };
+
+    /**
      * @brief Apollo HID backend factory.
      */
     class ApolloHidBackend final: public Backend {
@@ -911,82 +1125,18 @@ namespace apollo::input::detail {
       }
 
       /**
-       * @brief Create an Xbox pad through the native XUSB companion.
+       * @brief Create one VHF HID pad while the caller holds create_mutex_.
        *
-       * @param profile Xbox profile that selects the reported identity.
+       * @param hid_profile Concrete HID profile.
        * @param name Device name.
+       * @param serial 16-byte durable serial.
        * @param error Optional failure reason.
-       * @return Device, or null when no XInput slot/companion is available.
+       * @return HID device, or null when creation fails.
        */
-      std::unique_ptr<Device> create_xusb360(Profile profile,
-                                             const std::string &name,
-                                             std::string *error) {
-        std::lock_guard create_lock(create_mutex_);
-
-        if (!ensure_supported_driver(error)) {
-          return nullptr;
-        }
-
-        hid::Error last_error = hid::Error::none;
-        for (std::uint32_t index = 0; index < APOLLO_XUSB360_MAX_PADS; ++index) {
-          if (!xinput_slot_free(index)) {
-            continue;
-          }
-
-          auto pad = hid::Xusb360Pad::create(index, &last_error, xusb_identity(profile));
-          if (pad) {
-            DeviceInfo info;
-            info.profile = profile;
-            // The companion provides rumble/player LEDs; trigger rumble,
-            // battery and paddles are not part of the XUSB contract.
-            info.capabilities = profile_capabilities(Profile::xbox_360);
-            info.name = name;
-            if (error) {
-              error->clear();
-            }
-            return std::make_unique<ApolloXusbDevice>(std::move(*pad), std::move(info));
-          }
-
-          if (last_error != hid::Error::slot_in_use) {
-            break;
-          }
-        }
-
-        if (error) {
-          *error = last_error == hid::Error::none
-            ? "Apollo XUSB: all XInput slots are occupied"
-            : std::string {"Apollo XUSB: "} + std::string {hid::error_message(last_error)};
-        }
-        return nullptr;
-      }
-
-      std::unique_ptr<Device> create_with_identity(Profile profile,
-                                                   const std::string &name,
-                                                   const std::string &identity_key,
-                                                   std::string *error) override {
-        if (is_xusb_profile(profile)) {
-          return create_xusb360(profile, name, error);
-        }
-
-        const auto hid_profile = to_hid_profile(profile);
-        if (!hid_profile) {
-          if (error) {
-            *error = std::string {"Apollo HID does not implement the "} + to_string(profile) +
-                     " profile; use create_compatible() to fall back";
-          }
-          return nullptr;
-        }
-
-        // A periodic host reaper may run while a new session creates a pad
-        // with the same durable identity. Serialize create and reap so the
-        // reaper cannot remove a devnode between the driver create and the
-        // device becoming present.
-        std::lock_guard create_lock(create_mutex_);
-
-        if (!ensure_supported_driver(error)) {
-          return nullptr;
-        }
-
+      std::unique_ptr<ApolloHidDevice> create_hid_locked(hid::Profile hid_profile,
+                                                         const std::string &name,
+                                                         const std::array<std::uint8_t, 16> &serial,
+                                                         std::string *error) {
         hid::Error hid_error = hid::Error::none;
         auto client = hid::Client::open(&hid_error);
         if (!client) {
@@ -1007,8 +1157,7 @@ namespace apollo::input::detail {
           return nullptr;
         }
 
-        const auto serial = make_serial(name, profile, identity_key);
-        const auto created = client->create_pad(*hid_profile, hid::AUTO_SLOT, serial, &hid_error);
+        const auto created = client->create_pad(hid_profile, hid::AUTO_SLOT, serial, &hid_error);
         if (!created) {
           if (error) {
             *error = std::string {hid::error_message(hid_error)};
@@ -1037,6 +1186,111 @@ namespace apollo::input::detail {
           error->clear();
         }
         return std::make_unique<ApolloHidDevice>(std::move(*client), created->slot, std::move(info));
+      }
+
+      /**
+       * @brief Create an Xbox pad with HID and XUSB interfaces.
+       *
+       * A physical Xbox controller exposes a HID collection for SDL/DirectInput
+       * and an XUSB interface for XInput. The virtual pad must expose both so
+       * every application sees it regardless of its input API. The HID sibling
+       * uses the Xbox Series identity (SDL and EmulationStation map it); the
+       * XUSB sibling keeps the requested Xbox identity. Both share one
+       * container GUID so Windows groups them as one logical device.
+       *
+       * @param profile Xbox profile that selects the XUSB identity.
+       * @param name Device name.
+       * @param identity_key Durable identity key for the HID sibling.
+       * @param error Optional failure reason.
+       * @return Composite device, or null when no XInput slot/companion is available.
+       */
+      std::unique_ptr<Device> create_xusb360(Profile profile,
+                                             const std::string &name,
+                                             const std::string &identity_key,
+                                             std::string *error) {
+        std::lock_guard create_lock(create_mutex_);
+
+        if (!ensure_supported_driver(error)) {
+          return nullptr;
+        }
+
+        const auto serial = make_serial(name, Profile::xbox_series, identity_key);
+        const auto container = make_container_id(serial);
+
+        hid::Error last_error = hid::Error::none;
+        for (std::uint32_t index = 0; index < APOLLO_XUSB360_MAX_PADS; ++index) {
+          if (!xinput_slot_free(index)) {
+            continue;
+          }
+
+          auto pad = hid::Xusb360Pad::create(
+            index, &last_error, xusb_identity(profile), &container);
+          if (!pad) {
+            if (last_error != hid::Error::slot_in_use) {
+              break;
+            }
+            continue;
+          }
+
+          DeviceInfo info;
+          info.profile = profile;
+          // The companion provides rumble/player LEDs; trigger rumble,
+          // battery and paddles are not part of the XUSB contract.
+          info.capabilities = profile_capabilities(Profile::xbox_360);
+          info.name = name;
+
+          std::string hid_error;
+          auto hid_device = create_hid_locked(hid::Profile::xbox_series, name, serial, &hid_error);
+          if (!hid_device) {
+            OutputDebugStringA(
+              ("Apollo HID: XUSB created but HID sibling failed: " + hid_error + "\r\n").c_str());
+          }
+
+          if (error) {
+            error->clear();
+          }
+          auto xusb_device = std::make_unique<ApolloXusbDevice>(std::move(*pad), info);
+          return std::make_unique<CompositeXboxDevice>(
+            std::move(hid_device), std::move(xusb_device), std::move(info));
+        }
+
+        if (error) {
+          *error = last_error == hid::Error::none
+            ? "Apollo XUSB: all XInput slots are occupied"
+            : std::string {"Apollo XUSB: "} + std::string {hid::error_message(last_error)};
+        }
+        return nullptr;
+      }
+
+      std::unique_ptr<Device> create_with_identity(Profile profile,
+                                                   const std::string &name,
+                                                   const std::string &identity_key,
+                                                   std::string *error) override {
+        if (is_xusb_profile(profile)) {
+          return create_xusb360(profile, name, identity_key, error);
+        }
+
+        const auto hid_profile = to_hid_profile(profile);
+        if (!hid_profile) {
+          if (error) {
+            *error = std::string {"Apollo HID does not implement the "} + to_string(profile) +
+                     " profile; use create_compatible() to fall back";
+          }
+          return nullptr;
+        }
+
+        // A periodic host reaper may run while a new session creates a pad
+        // with the same durable identity. Serialize create and reap so the
+        // reaper cannot remove a devnode between the driver create and the
+        // device becoming present.
+        std::lock_guard create_lock(create_mutex_);
+
+        if (!ensure_supported_driver(error)) {
+          return nullptr;
+        }
+
+        const auto serial = make_serial(name, profile, identity_key);
+        return create_hid_locked(*hid_profile, name, serial, error);
       }
 
       std::vector<Profile> supported_profiles() const override {

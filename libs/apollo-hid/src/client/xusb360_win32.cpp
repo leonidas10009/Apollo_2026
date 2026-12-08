@@ -562,7 +562,8 @@ namespace apollo::hid {
 
   std::optional<Xusb360Pad> Xusb360Pad::create(std::uint32_t index,
                                                Error *error,
-                                               std::uint32_t identity) {
+                                               std::uint32_t identity,
+                                               const GUID *container_override) {
     if (index >= APOLLO_XUSB360_MAX_PADS) {
       set_error(error, Error::invalid_argument);
       return std::nullopt;
@@ -638,7 +639,9 @@ namespace apollo::hid {
     // can map it as soon as it starts. The explicit ContainerID is required:
     // with the null sentinel xinput1_4 skips slot 0 for this device on current
     // Windows builds. DriverRequired makes a missing companion fail visibly.
-    const auto container = xusb360_container_id(index);
+    const auto container = container_override != nullptr
+      ? *container_override
+      : xusb360_container_id(index);
     const wchar_t hardware_ids[] = APOLLO_XUSB360_HARDWARE_ID L"\0";
     SW_DEVICE_CREATE_INFO_COMPAT info {};
     info.cbSize = sizeof(info);

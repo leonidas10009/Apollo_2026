@@ -77,7 +77,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox uses native XUSB/XInput | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite use the **XUSB/XInput companion**; the 17-byte HID profiles are diagnostic | Apollo HID driver 0.1.5.9 packaged (protocol 3; 0.1.0.6+ supported) |
+| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox exposes HID + XUSB/XInput composite interfaces | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite create an HID sibling (Xbox Series descriptor) plus the XUSB/XInput companion under one container | Apollo HID driver 0.1.5.9 packaged (protocol 3; 0.1.0.6+ supported) |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -88,10 +88,24 @@ device never removes another. Slots are scoped to the handle and `AUTO_SLOT`
 lets the driver choose the lowest free slot. DS4 uses the 64-byte PlayStation
 layout; DS5 uses the native DualSense layout (USB report `0x01`, BT `0x31`,
 feature reports). Switch and Steam use compatibility HID descriptors. **Xbox
-360/One/Series/Elite use the XUSB/XInput companion** (`apollohid_xusb`); their
-17-byte HID profiles remain diagnostic. The backend is selected explicitly with
-`BackendKind::apollo_hid`; the Apollo host selects it when
+360/One/Series/Elite create a composite pad**: a HID sibling with the Xbox
+Series descriptor (VID/PID matching the requested profile family) plus the
+XUSB/XInput companion, both under the same container GUID. This mirrors a
+physical Xbox controller, which exposes a HID collection for SDL/DirectInput
+and an XUSB interface for XInput. RetroBat/EmulationStation therefore sees the
+HID interface while XInput games see the XUSB interface; the host feeds both
+from the same state and deduplicates feedback. The backend is selected
+explicitly with `BackendKind::apollo_hid`; the Apollo host selects it when
 `gamepad_driver = apollohid`.
+
+**SDL/EmulationStation GUID note.** SDL2's HIDAPI GUID embeds a CRC16 of the
+device name. The Apollo Xbox HID sibling enumerates as
+`Xbox Series X Controller` and therefore gets GUID
+`0300115b5e040000120b000000056800`, not the XInput-style
+`030000005e040000120b000000056800` (CRC 0). EmulationStation matches input
+configs by exact GUID, so RetroBat needs a mapping entry for the HIDAPI GUID;
+the 2026-12-08 deployment added one to `es_input.cfg`. Detection works without
+the mapping, but the pad remains unconfigured in ES.
 
 **ViGEmBus and `libvirtualhid` are legacy and unsupported on this host.** They
 are implicated in Code 10 failures of physical Xbox and DualSense controllers.

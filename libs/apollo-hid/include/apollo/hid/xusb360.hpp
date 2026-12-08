@@ -129,7 +129,8 @@ namespace apollo::hid {
      */
     static std::optional<Xusb360Pad> create(std::uint32_t index,
                                             Error *error = nullptr,
-                                            std::uint32_t identity = 0);
+                                            std::uint32_t identity = 0,
+                                            const GUID *container = nullptr);
 
     /// @return True when the section and device are open.
     bool is_open() const noexcept;
