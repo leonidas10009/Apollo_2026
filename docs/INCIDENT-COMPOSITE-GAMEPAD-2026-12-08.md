@@ -93,6 +93,14 @@ Build verification for 1.0.7:
 | XInput slot 0 | Connected, packets advance |
 | XInput state on button press | **Neutral, no changes** |
 
+`Xusb360Pad::submit()` advances `packet_number` only when the state changes
+(`xusb360_pad_state_equal`). The 57 → 74 progress therefore means the shared
+state changed at least 17 times between samples, but the 50 ms sampler observed
+only neutral values; the changes may be transient, caused by app/session
+transitions, or use a neutral encoding the sampler did not distinguish. A
+high-rate capture (or host-side logging of the incoming gamepad packet) is
+needed to tell whether the client sends any non-neutral state at all.
+
 ## Root-cause hypotheses (ordered)
 
 1. **The client is not sending controller input.** Apollo creates the pad from
