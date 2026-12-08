@@ -29,6 +29,10 @@
 > `apollo HID/docs/INCIDENT-BSP-D8-ABXY-2026-12-06.md`. A crash-style HID
 > ghost (2 Apollo + 1 orphan) was removed by the running service in **30 s**;
 > the dry-run returned 130 non-present, 0 Apollo, 0 orphans.
+> **2026-12-08 15:10:** RetroBat detected the virtual pad without any button
+> press; the host logged `CLIENT CONNECTED` at 15:10:54.240 and
+> `Apollo HID gamepad 0 profile xseries via XUSB/XInput` at 15:10:54.357.
+> PS4/DS4 revalidation with the new client remains pending.
 >
 > **Test signing (2026-12-06):** this machine had **test signing enabled**; it
 > was set to **No** with `bcdedit /set {current} testsigning off` and takes
