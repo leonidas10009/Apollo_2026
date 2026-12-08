@@ -84,6 +84,11 @@ release is **1.0.4**. It is based on Sunshine `2026.1116.25010` and hardens the
 Apollo HID integration (pinned client/core, 0.1.5.9 production-ACL driver
 bundle, opt-in development certificate and installer ordering).
 
+> **Local fix, 2026-12-08:** a **1.0.6** host build is deployed on this machine
+> with automatic DualShock 4 selection for PlayStation clients, `gamepad = x360`
+> accepted with Apollo HID, and the feedback queue race fixed. It is a local
+> fix, not a public release. See [docs/status.md](docs/status.md).
+
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP. The 1.0.5 RC
   artifacts are signed with a local development certificate; public OV/SignPath
   signing is still pending.
