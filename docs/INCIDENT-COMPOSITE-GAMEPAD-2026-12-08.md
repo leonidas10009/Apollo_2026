@@ -1,11 +1,18 @@
 # Incident: composite Xbox pad is detected but RetroBat does not respond
 
-**Date:** 2026-12-08 (16:15 local; updated 17:55)
-**Status:** **OPEN (host 1.0.10-dirty)** — the composite HID and XUSB paths now
-deliver input at the device/Windows API level, and a synthetic composite pad
-controls EmulationStation. The **live client pad** is still detected by ES
-(connect/disconnect toast) but button/stick input is not processed. The last
-1.0.10 validation was interrupted by a client disconnect before the button test.
+**Date:** 2026-12-08 (16:15 local; updated 17:55, annotated 2026-12-09)
+**Status:** **SUPERSEDED for RetroBat/Eden by the USB/IP GIP path (2026-12-08).**
+The composite HID and XUSB paths deliver input at the device/Windows API level,
+and a synthetic composite pad controls EmulationStation. The remaining issue
+was that RetroBat's SDL3 stack expects the Xbox GIP interface, which a generic
+VHF HID sibling does not expose. The host now creates a real GIP pad
+(`045E:0B12`, HID child `045E:02FF`) through the `apollo-identityd` sidecar for
+apps configured with `gamepad_backend = usbip`; RetroBat/Eden, SDL2/SDL3,
+XInput slot 0 and two simultaneous pads were validated. The VHF/XUSB path
+remains the default for other apps. GIP rumble and exact per-model identity
+are still open in `apollo HID/docs/PENDING-2026-12-08.md`. This document is kept
+as the diagnostic history for the composite HID/XUSB investigation.
+
 
 > **Update 2026-12-08 17:55 — dead HID `ReadFile` queue found and fixed.**
 >

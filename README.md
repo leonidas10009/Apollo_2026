@@ -69,7 +69,7 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 ## Reusable components
 
-- [`libs/apollo-input`](libs/apollo-input/README.md) — ApolloInput Nova 0.3.0, a
+- [`libs/apollo-input`](libs/apollo-input/README.md) — ApolloInput Nova 0.4.2, a
   standalone MIT-licensed C++ input abstraction library with Apollo HID (Windows,
   UMDF2 + VHF), ViGEmBus (Windows) and uinput (Linux) backends, controller profiles,
   compatibility fallback, anti-drift filtering and a Windows tester. It is independent
@@ -79,45 +79,44 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 ## Current status
 
-**Apollo 2026 1.0.5** is the current release candidate; the latest published
-release is **1.0.4**. It is based on Sunshine `2026.1116.25010` and hardens the
-Apollo HID integration (pinned client/core and a separately packaged UMDF2
-driver with explicit development-certificate opt-in).
+**Apollo 2026 v1.0.10-rc.1** is the current **testing prerelease**; the latest
+stable release is **1.0.4**. It is based on Sunshine `2026.1116.25010` and
+adds the Apollo HID input-detection layer, the composite HID + XUSB Xbox pad
+with separate ContainerIDs, and the optional USB/IP GIP identity sidecar.
 
-> **Local fix, 2026-12-08:** a **1.0.6** host build is deployed on this machine
-> with automatic DualShock 4 selection for PlayStation clients, `gamepad = x360`
-> accepted with Apollo HID, and the feedback queue race fixed. It is a local
-> fix, not a public release. See [docs/status.md](docs/status.md).
+> **Local deployment, 2026-12-09 18:42:** the live host is the
+> **1.0.10-dirty** working-tree build (`C4CB7193...DCFB4`) from tag `0596d9a9`
+> plus the 2026-12-09 fixes, with `ApolloService` Running, driver 0.1.6.0,
+> Web UI `index-D_V1gbwT.js` and the sidecar feedback DLL installed. The clean
+> tag build (`78F58EE5...`) is not deployed and the fixes are not committed or
+> pushed yet. See [docs/status.md](docs/status.md).
 
-- Windows binaries: `apollo.exe`, NSIS installer and portable ZIP. The 1.0.5 RC
-  artifacts are signed with a local development certificate; public OV/SignPath
-  signing is still pending.
-- Windows host build and production Web UI build complete for this release.
-- Web CI passed on the release commit. Native Windows CI builds `test_sunshine`
-  and runs CTest on `main` and on manual dispatch.
+- Windows binaries: `apollo.exe`, NSIS installer and portable ZIP. The
+  1.0.10-rc.1 artifacts are signed with a local development certificate;
+  public OV/SignPath signing is still pending.
+- Host CTest passes: **974 tests / 960 passed / 14 skipped / 0 failed**; web
+  suite **19 files / 264 tests**. Native Windows CI builds `test_sunshine` and
+  runs CTest on `main` and on manual dispatch.
 - Remote server commands: authenticated `POST /servercmd?index=N` for power actions
   from Artemis without starting a stream.
 - SudoVDA is bundled and installed by the Windows installer.
 - Virtual HID Broker is optional and requires a paid machine license.
-- ViGEmBus 1.22.0 can be installed separately as a free Xbox 360/DS4 fallback.
+- ViGEmBus 1.22.0 is legacy/unsupported on this host; do not install it next to
+  the Apollo HID XUSB path.
 - Configurable gamepad stick/trigger deadzones, radial anti-drift filtering and
-  resume neutralization (ApolloInput Nova precision path).
+  resume neutralization (ApolloInput Nova 0.4.2 precision path).
 - Apollo HID (UMDF2 + VHF) is available as the explicit Windows
-  `gamepad_driver = apollohid` option. The Web UI presents Apollo HID as the
-  free backend, describes each backend dynamically in all 22 supported locales
-  and suppresses Virtual HID Broker paid notices for Apollo HID. Xbox
-  360/One/Series/Elite use the XUSB companion for XInput. This release
-  statically links its client/core 0.7.5 from the pinned `libs/apollo-hid`
-  copy; a source build no longer needs a sibling checkout. The Windows
-  installer does not bundle or install the Apollo HID kernel driver. Release
-  packaging produces a separate `Apollo-HID-Driver-win64.zip` asset with its
-  own version, checksums and install script; the development-signed package
-  requires explicit certificate opt-in. Apollo starts without this optional
-  driver, but the Apollo HID gamepad backend needs it. See
-  [Windows driver installation](docs/windows-drivers.md). This machine runs
-  `gamepad_driver = apollohid`; game/Steam and broader hardware testing remain
-  pending. The 1.0.5 release-candidate artifacts are signed with a local
-  development certificate; a public release still requires OV/SignPath signing.
+  `gamepad_driver = apollohid` option. ApolloInput Nova **0.4.2** and the
+  vendored client/core **0.8.0** are pinned under `libs/apollo-input` and
+  `libs/apollo-hid`. Xbox 360/One/Series/Elite use the XUSB companion for
+  XInput by default; apps explicitly configured with
+  `gamepad_backend = usbip` use the `apollo-identityd` GIP sidecar. The Windows
+  installer does not bundle or install the Apollo HID kernel driver; release
+  packaging produces a separate development-signed
+  `Apollo-HID-Driver-win64.zip` asset (0.1.6.0) with its own checksums and
+  install script. See [Windows driver installation](docs/windows-drivers.md).
+  This machine runs `gamepad_driver = apollohid`; GIP rumble, Steam and broader
+  hardware validation remain pending.
 
 See [docs/status.md](docs/status.md) for artifacts, verification, known limitations and the
 remaining runtime tests (pairing, streaming, clean-machine installer and code signing).

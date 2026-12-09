@@ -637,6 +637,93 @@ the ViGEmBus/libvirtualhid path for gamepads on this host (legacy, Code 10 risk)
     </tr>
 </table>
 
+### gamepad_backend
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Windows only: selects the Apollo identity transport used for virtual Xbox gamepads.
+            `apollo` keeps the existing VHF HID plus XUSB/XInput path. `usbip` creates a real GIP
+            Xbox pad through the `apollo-identityd` sidecar and the USB/IP transport, which is the
+            path SDL3-based frontends such as RetroBat/Eden need for Xbox controllers. `auto` is
+            accepted for forward compatibility; on this build only `usbip` selects the USB/IP
+            path. The value can also be set per app in `apps.json`; the Web UI preserves it when
+            the app is edited. If the sidecar or USB/IP transport is unavailable, Apollo falls
+            back to the VHF/XUSB path.
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            apollo
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            gamepad_backend = usbip
+            @endcode</td>
+    </tr>
+    <tr>
+        <td rowspan="3">Choices</td>
+        <td>apollo</td>
+        <td>Use the existing Apollo HID VHF/XUSB path (default).</td>
+    </tr>
+    <tr>
+        <td>usbip</td>
+        <td>Create Xbox GIP pads through `apollo-identityd` and USB/IP. Requires the self-contained sidecar.</td>
+    </tr>
+    <tr>
+        <td>auto</td>
+        <td>Accepted for forward compatibility; this build treats it as `apollo` unless the USB/IP path is selected explicitly.</td>
+    </tr>
+</table>
+
+### gamepad_identity
+
+<table>
+    <tr>
+        <td>Description</td>
+        <td colspan="2">
+            Selects the GIP identity used when `gamepad_backend` is `usbip`. `auto` derives the
+            identity from the requested Xbox profile: Xbox One maps to `xbox-one-s`, Xbox Series
+            to `xbox-series-xs` and Xbox Elite to `xbox-elite-v2`. An explicit profile ID can be
+            used to test a specific identity; only `xbox-*` profiles are accepted by the sidecar.
+            This option has no effect on the VHF/XUSB path.
+        </td>
+    </tr>
+    <tr>
+        <td>Default</td>
+        <td colspan="2">@code{}
+            auto
+            @endcode</td>
+    </tr>
+    <tr>
+        <td>Example</td>
+        <td colspan="2">@code{}
+            gamepad_identity = xbox-series-xs
+            @endcode</td>
+    </tr>
+    <tr>
+        <td rowspan="4">Choices</td>
+        <td>auto</td>
+        <td>Derive the identity from the active Xbox profile (default).</td>
+    </tr>
+    <tr>
+        <td>xbox-one-s</td>
+        <td>Xbox One S Bluetooth identity.</td>
+    </tr>
+    <tr>
+        <td>xbox-series-xs</td>
+        <td>Xbox Series X|S identity, the validated RetroBat/Eden profile.</td>
+    </tr>
+    <tr>
+        <td>xbox-elite-v2</td>
+        <td>Xbox Elite Wireless Controller Series 2 identity.</td>
+    </tr>
+</table>
+
 ### gamepad_stick_deadzone
 
 <table>

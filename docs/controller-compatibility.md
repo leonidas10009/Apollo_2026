@@ -20,7 +20,7 @@
 
 This document studies the controllers that the Apollo host can expose to games
 through the standalone `apollo-input` library, released as **ApolloInput Nova
-0.4.1**. It covers:
+0.4.2**. It covers:
 
 - virtual controller profiles created on the host,
 - the Windows Apollo HID (UMDF2 + VHF), Windows ViGEmBus and Linux uinput
@@ -86,7 +86,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox exposes HID + XUSB/XInput composite interfaces | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite create an HID sibling (Xbox Series descriptor) plus the XUSB/XInput companion with **separate ContainerIDs** (1.0.8+), plus a one-shot hotplug recreation after a RetroBat launch (1.0.10). WGI: XUSB `xinputhid` re-arrival (gamepad) and a scoped DS5 GameInput mapping (raw controller) | Apollo HID driver 0.1.6.0 packaged (protocol 3; 0.1.0.6+ supported); client/core 0.8.0 with `apollo-hid-detect` |
+| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox exposes HID + XUSB/XInput composite interfaces | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite create an HID sibling (Xbox Series descriptor) plus the XUSB/XInput companion with **separate ContainerIDs** (1.0.8+), plus a one-shot hotplug recreation after a RetroBat launch (1.0.10). WGI: XUSB `xinputhid` re-arrival (gamepad) and a scoped DS5 GameInput mapping (raw controller) | Apollo HID driver 0.1.6.0 (separate download; protocol 3; 0.1.0.6+ supported); client/core 0.8.0 with `apollo-hid-detect` |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -99,7 +99,7 @@ layout; DS5 uses the native DualSense layout (USB report `0x01`, BT `0x31`,
 feature reports). Switch and Steam use compatibility HID descriptors. **Xbox
 360/One/Series/Elite create a composite pad**: a HID sibling with the Xbox
 Series descriptor (VID/PID matching the requested profile family) plus the
-XUSB/XInput companion, both under the same container GUID. This mirrors a
+XUSB/XInput companion, each under its own ContainerID (1.0.8+). This mirrors a
 physical Xbox controller, which exposes a HID collection for SDL/DirectInput
 and an XUSB interface for XInput. RetroBat/EmulationStation therefore sees the
 HID interface while XInput games see the XUSB interface; the host feeds both
@@ -371,7 +371,7 @@ LizardByte's Source-Available License 1.0 components is used by `apollo-input`.
 
 1. **ApolloInput Nova 0.2.0**: profile model, aliases, recommendation, fallback,
    profile-aware uinput, ViGEm capability reporting. *(done)*
-2. **ApolloInput Nova 0.4.1**: Apollo HID backend, one client handle per device,
+2. **ApolloInput Nova 0.4.2**: Apollo HID backend, one client handle per device,
    DS4 touchpad/IMU/battery/feedback, stable identity, XUSB/XInput and explicit
    backend selection. *(current)*
 3. **Apollo host integration**: explicit `gamepad_driver = apollohid`, per-profile

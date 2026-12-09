@@ -4,7 +4,7 @@
 
 ## Estado
 
-ApolloInput Nova 0.4.1 está enlazado desde `libs/apollo-input` en el build Windows y Apollo HID está disponible como backend explícito:
+ApolloInput Nova 0.4.2 está enlazado desde `libs/apollo-input` en el build Windows y Apollo HID está disponible como backend explícito:
 
 ```ini
 gamepad_driver = apollohid

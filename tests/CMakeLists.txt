@@ -280,6 +280,13 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC ${SUNSHINE_DEFINITIONS} ${TEST
 target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${SUNSHINE_COMPILE_OPTIONS}>;$<$<COMPILE_LANGUAGE:CUDA>:${SUNSHINE_COMPILE_OPTIONS_CUDA};-std=c++17>)  # cmake-lint: disable=C0301
 target_link_options(${PROJECT_NAME} PRIVATE ${SUNSHINE_LINK_OPTIONS})
 
+# The test target compiles src/updates.cpp, which reads the installed Apollo HID
+# driver version from the vendored client header. Mirror the host target's
+# private include path so a clean Windows test build does not fail.
+if(WIN32 AND APOLLO_INPUT_APOLLO_HID_DIR)
+    target_include_directories(${PROJECT_NAME} PRIVATE "${APOLLO_INPUT_APOLLO_HID_DIR}/include")
+endif()
+
 # Register the test executable with CTest so local builds and CI can use the
 # standard `ctest --output-on-failure` entry point instead of relying on the
 # developer to find and run a 700 MB binary by hand.
