@@ -253,10 +253,12 @@ describe('virtual input troubleshooting', () => {
     wrapper.unmount()
   })
 
-  it('keeps both backend rows on Windows when all backends are enabled', async () => {
+  it('keeps backend and Apollo HID rows on Windows when all backends are enabled', async () => {
     const wrapper = await mountTroubleshooting('windows', 'all')
 
-    expect(wrapper.findAll('.driver-table-shell tbody tr')).toHaveLength(2)
+    const rows = wrapper.findAll('.driver-table-shell tbody tr')
+    expect(rows).toHaveLength(3)
+    expect(rows[2].find('th').text()).toBe('Apollo HID')
     const vigembusStatus = wrapper.get('#vigembus .driver-status-icon')
     expect(vigembusStatus.classes()).toContain('status-icon-neutral')
     expect(vigembusStatus.attributes('title')).toBe('troubleshooting.driver_status_not_installed')

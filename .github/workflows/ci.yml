@@ -93,7 +93,7 @@ jobs:
 
       - name: Reject conflict markers
         run: |
-          if git grep -n -E '^(<<<<<<<|=======|>>>>>>>)' -- ':!third-party'; then
+          if git grep -n -E '^(<<<<<<< .+|=======$|>>>>>>> .+)' -- ':!third-party'; then
             echo "::error::Conflict markers found in the repository"
             exit 1
           fi
