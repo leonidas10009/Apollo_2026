@@ -127,10 +127,28 @@ if(SUNSHINE_ENABLE_TRAY AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux
                 COPYONLY)
     endif()
 
-    set(SUNSHINE_TRAY_TEST_ICONS
-            apollo-locked.svg
-            apollo-playing.svg
-            apollo-pausing.svg)
+    # The tray code resolves platform-specific icon files. The visual test
+    # asserts that every path exists before it initializes the tray, so copy
+    # the exact formats the production build uses instead of only the SVG
+    # sources.
+    if(WIN32)
+        set(SUNSHINE_TRAY_TEST_ICONS
+                apollo.ico
+                apollo-locked.ico
+                apollo-playing.ico
+                apollo-pausing.ico)
+    elseif(APPLE)
+        set(SUNSHINE_TRAY_TEST_ICONS
+                logo-apollo-16.png
+                apollo-locked-16.png
+                apollo-playing-16.png
+                apollo-pausing-16.png)
+    else()
+        set(SUNSHINE_TRAY_TEST_ICONS
+                apollo-locked.svg
+                apollo-playing.svg
+                apollo-pausing.svg)
+    endif()
 
     foreach(icon IN LISTS SUNSHINE_TRAY_TEST_ICONS)
         configure_file(
