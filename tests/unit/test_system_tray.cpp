@@ -21,6 +21,7 @@
 #include <future>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <tuple>
 
@@ -135,7 +136,9 @@ namespace {
     const auto &tray_data = system_tray::tray_data_for_testing();
     ASSERT_NE(tray_data.menu, nullptr);
 
-    EXPECT_STREQ(tray_data.menu[0].text, "Open Apollo");
+    ASSERT_NE(tray_data.menu[0].text, nullptr);
+    // The running tray appends the server name and HTTPS port to this entry.
+    EXPECT_TRUE(std::string_view {tray_data.menu[0].text}.starts_with("Open Apollo"));
     EXPECT_NE(tray_data.menu[0].cb, nullptr);
     EXPECT_STREQ(tray_data.menu[1].text, "-");
     EXPECT_EQ(tray_data.menu[1].cb, nullptr);
@@ -873,13 +876,13 @@ TEST_F(SystemTrayVisualTest, CapturesIconTooltipNotificationsAndMenu) {
 
   dismissNativeNotifications();
   system_tray::update_tray_playing("Moonlight");
-  verify_state(2, "Streaming started for Moonlight", "Stream Started", "Streaming started for Moonlight", 2, false);
+  verify_state(2, PROJECT_NAME, "App launched", "Moonlight launched.", 2, false);
   capture_notification("sunshine_tray_streaming");
   system_tray::update_tray_pausing("Moonlight");
-  verify_state(3, "Streaming paused for Moonlight", "Stream Paused", "Streaming paused for Moonlight", 3, false);
+  verify_state(3, PROJECT_NAME, "Stream Paused", "Streaming paused for Moonlight", 3, false);
   capture_notification("sunshine_tray_paused");
   system_tray::update_tray_stopped("Moonlight");
-  verify_state(0, PROJECT_NAME, "Application Stopped", "Application Moonlight successfully stopped", 0, false);
+  verify_state(0, PROJECT_NAME, "Application Stopped", "Streaming stopped for Moonlight", 0, false);
   capture_notification("sunshine_tray_stopped");
   system_tray::update_tray_require_pin();
   verify_state(0, PROJECT_NAME, "Incoming Pairing Request", "Click here to complete the pairing process", 1, true);

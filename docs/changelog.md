@@ -9,7 +9,10 @@
   `apollo/hid/driver_version.hpp` on a clean checkout. The tray visual test
   also receives the platform icon set it validates (`.ico` on Windows, PNG on
   macOS) instead of only the SVG sources, which fixes the missing
-  `test_assets/web/images/apollo.ico` failure in run `48366616252`.
+  `test_assets/web/images/apollo.ico` failure in run `48366616252`. Its
+  assertions now match the current Apollo tray labels and accept the
+  server-qualified `Open Apollo (...)` menu entry, so it validates production
+  behavior instead of stale upstream strings.
 - **Gamepad identity options exposed.** `gamepad_backend` and
   `gamepad_identity` are documented in `docs/configuration.md` and editable in
   the Web UI Input panel (`config_tabs.json` and `en.json`), so USB/IP GIP apps

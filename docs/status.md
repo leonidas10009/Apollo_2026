@@ -53,7 +53,8 @@ trusted OV signature and the validation in the private driver's readiness docs.
 > `apollo/hid/driver_version.hpp`); `gamepad_backend`/`gamepad_identity` were
 > missing from `configuration.md`, `config_tabs.json` and `en.json`; and the
 > tray visual test only received SVG sources, so run `48366616252` failed on
-> the missing `apollo.ico` asset. All three fixes are committed on `main` and
+> the missing `apollo.ico` asset, and its assertions still used stale upstream
+> tray labels. The icons and label expectations are fixed on `main` and
 > validated by the `CI` and `Native Windows` workflows.
 >
 > **Previous state (2026-12-08 17:55, superseded):**
