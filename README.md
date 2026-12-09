@@ -94,8 +94,8 @@ with separate ContainerIDs, and the optional USB/IP GIP identity sidecar.
 > [docs/status.md](docs/status.md).
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP. The
-  1.0.10 artifacts are signed with a local development certificate;
-  public OV/SignPath signing is still pending.
+  1.0.10 host artifacts are unsigned; the separate Apollo HID driver package
+  is development-signed. Public OV/SignPath signing is still pending.
 - Host CTest passes: **974 tests / 960 passed / 14 skipped / 0 failed**; web
   suite **19 files / 264 tests**. Native Windows CI builds `test_sunshine` and
   runs CTest on `main` and on manual dispatch.

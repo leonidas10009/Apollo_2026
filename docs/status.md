@@ -268,7 +268,7 @@ Built from commit `9ba0cb3799d62573c0fefa1d878a2c524461bfb0` with a clean tree:
 | Deployment 2026-12-07 (superseded) | Apollo HID **0.1.5.9** installed and `OK` (`ROOT\SYSTEM\0001`, development ACL); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **0 remaining Apollo phantoms**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; final host suite **972 tests / 958 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending. Test signing set to **No** on 2026-12-06 (reboot pending); Secure Boot remains **off** |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP, plus a separate Apollo HID driver ZIP; release checksums cover all generated assets |
-| Signing | Published 1.0.4 artifacts are unsigned. The 1.0.5 RC and 1.0.10 installer/portable binaries are signed with the local development certificate; public OV/SignPath signing remains pending |
+| Signing | Published host installers/portable ZIPs (1.0.4, 1.0.10) are unsigned. The separate Apollo HID 0.1.6.0 driver package is signed with the local development certificate; public OV/SignPath signing remains pending |
 | Apollo HID host hardware | Not revalidated in this hotfix; physical multi-pad and feedback checks remain open |
 
 ## Current controller backend state
@@ -615,7 +615,7 @@ use the XUSB/XInput companion.
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
 | High | NSIS installer on a clean machine | Install, upgrade, uninstall and SudoVDA; validate Apollo HID as a separately installed driver package |
 | Medium | Virtual HID Broker license | Only needed when that backend is selected; Apollo HID covers extended profiles for free |
-| Medium | Code signing | Published 1.0.4 artifacts are unsigned; the 1.0.5 RC and 1.0.10 are development-signed. Public OV/SignPath signing is still pending |
+| Medium | Code signing | Host installers/portable ZIPs (1.0.4, 1.0.10) are unsigned; the Apollo HID driver package is development-signed. Public OV/SignPath signing is still pending |
 | Medium | End-to-end power actions from Artemis | Test `/servercmd` with a paired device and `server_cmd`; verify shutdown, restart and cancel |
 | Medium | Apollo HID host hardware validation | Verify buttons, axes, feedback, touch/motion and clean disconnect with the installed driver; currently not covered by host CTest |
 | Medium | DualSense/Edge game validation | Native USB `0x01` (64 B), BT `0x31` and feature reports are implemented; touchpad/IMU/adaptive-trigger validation in a real game remains pending |
