@@ -88,8 +88,8 @@ with separate ContainerIDs, and the optional USB/IP GIP identity sidecar.
 > **1.0.10-dirty** working-tree build (`C4CB7193...DCFB4`) from tag `0596d9a9`
 > plus the 2026-12-09 fixes, with `ApolloService` Running, driver 0.1.6.0,
 > Web UI `index-D_V1gbwT.js` and the sidecar feedback DLL installed. The clean
-> tag build (`78F58EE5...`) is not deployed and the fixes are not committed or
-> pushed yet. See [docs/status.md](docs/status.md).
+> tag build (`78F58EE5...`) is not deployed. The fixes were pushed as
+> `1ec6da2e` and CI is running. See [docs/status.md](docs/status.md).
 
 - Windows binaries: `apollo.exe`, NSIS installer and portable ZIP. The
   1.0.10-rc.1 artifacts are signed with a local development certificate;

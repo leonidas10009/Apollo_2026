@@ -51,8 +51,9 @@ trusted OV signature and the validation in the private driver's readiness docs.
 > `libs/apollo-hid/include` path (`src/updates.cpp` could not find
 > `apollo/hid/driver_version.hpp`), and `gamepad_backend`/`gamepad_identity`
 > were missing from `configuration.md`, `config_tabs.json` and `en.json`.
-> GitHub Actions run `48351616489` (Native Windows) failed on the first;
-> **a push and CI re-run are still pending** because the fixes are local.
+> GitHub Actions run `48351616489` (Native Windows) failed on the first. The
+> fixes were committed as `1ec6da2e` and pushed to `main`; CI run
+> `48366262191` (Native Windows) and `48366262750` (CI) are in progress.
 >
 > **Previous state (2026-12-08 17:55, superseded):**
 > `ApolloService` is **Running / Automatic**. The deployed host is
@@ -613,7 +614,7 @@ use the XUSB/XInput companion.
 
 | Priority | Item | Notes |
 |---|---|---|
-| High | Deployed binary vs tagged source | The live host is the working-tree build `C4CB7193...DCFB4` (`1.0.10-dirty`) from tag `0596d9a9` plus the 2026-12-09 fixes. The clean tag build `78F58EE5...` is not deployed and the fixes are not committed/pushed, so CI is still red. Commit/push, rerun CI and decide whether to re-tag or keep this as a WIP deployment |
+| High | Deployed binary vs tagged source | The live host is the working-tree build `C4CB7193...DCFB4` (`1.0.10-dirty`) from tag `0596d9a9` plus the 2026-12-09 fixes. The fixes were pushed as `1ec6da2e`; CI is running. The clean tag build `78F58EE5...` is not deployed, so a re-tag or a new `rc.2` is still required before calling the tag validated |
 | High | Real pairing/streaming with Artemis | Firewall/Private network, credentials, PIN/OTP, video/audio/input, close session |
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
 | High | NSIS installer on a clean machine | Install, upgrade, uninstall and SudoVDA; validate Apollo HID as a separately installed driver package |
