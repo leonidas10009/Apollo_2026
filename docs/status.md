@@ -25,12 +25,14 @@ trusted OV signature and the validation in the private driver's readiness docs.
 > the sidecar feedback DLL is installed:
 > `2EDBF9D7FBBD8DFA76CCE75A9B72078EA3D0DFE19E06FC64EF98CB3375225DBE`.
 >
-> The **v1.0.10** testing tag supersedes `v1.0.10-rc.1` (`0596d9a9`) and points
+> The **v1.0.10** release tag supersedes `v1.0.10-rc.1` (`0596d9a9`) and points
 > at a clean `main` commit that includes `85ab07fd` (Xbox GIP feedback
 > sidecar), `f0aeaef0` (separate stable/prerelease HID update checks),
 > `1ec6da2e` (CI/config fixes) and the tray-icon CI fix. The clean `1.0.10`
 > build is published in the `v1.0.10` release and is functionally identical to
-> the deployed `1.0.10-dirty` binary.
+> the deployed `1.0.10-dirty` binary. The clean release build is
+> `316DC69B097FE7E9512019627ACD7E0EB3D34C3DA82472D301E1B5E07EC34364`
+> (238,996,325 B).
 >
 > Driver **0.1.6.0** is installed (`ROOT\SYSTEM\0001 = OK`, `oem18.inf`).
 > GIP rumble is **not validated** yet; the sidecar is started per USB/IP app and
@@ -262,7 +264,7 @@ Built from commit `9ba0cb3799d62573c0fefa1d878a2c524461bfb0` with a clean tree:
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-09 18:42) | Host **1.0.10-dirty** deployed: SHA-256 `C4CB7193BA7B25C1254781C7687F11BD61B2065E98023566E1FA0A59C53DCFB4`, 238,996,837 B; `ApolloService` Running/Automatic, four ports listening; driver **0.1.6.0** OK; Web UI `index-D_V1gbwT.js`; sidecar feedback DLL `2EDBF9D7...225DBE` installed. It is the working-tree build from tag `0596d9a9` plus the 2026-12-09 fixes; the clean tag build `78F58EE5...1AFC2D` is not deployed. Host CTest **974 / 960 pass / 14 skipped / 0 failed**; web suite **19 files / 264 tests**. GIP rumble validation pending. Backup: `deploy-backups\manual-2026-12-09-host-ui-sidecar`. |
+| Current state (2026-12-09 18:42) | Host **1.0.10-dirty** deployed: SHA-256 `C4CB7193BA7B25C1254781C7687F11BD61B2065E98023566E1FA0A59C53DCFB4`, 238,996,837 B; `ApolloService` Running/Automatic, four ports listening; driver **0.1.6.0** OK; Web UI `index-D_V1gbwT.js`; sidecar feedback DLL `2EDBF9D7...225DBE` installed. It is the working-tree build from tag `0596d9a9` plus the 2026-12-09 fixes. The clean **1.0.10** release build is `316DC69B097FE7E9512019627ACD7E0EB3D34C3DA82472D301E1B5E07EC34364`, 238,996,325 B; the live service still runs the functionally identical dirty build. Host CTest **974 / 960 pass / 14 skipped / 0 failed**; web suite **19 files / 264 tests**. GIP rumble validation pending. Backup: `deploy-backups\manual-2026-12-09-host-ui-sidecar`. |
 | Deployment 2026-12-08 19:51 (superseded) | Host **1.0.10-dirty** deployed with the input-detection layer: SHA-256 `6D74E97B24C7194433909D3F1A8B5182F2B375997C01BC8CFCFB076F57747D34`, 238.926.818 B; `ApolloService` Running/Automatic, four ports listening, Web UI serving. `test_sunshine` **PASS**. Vendored Apollo HID **0.8.0** sources and driver bundle **0.1.6.0** (INF/catalog/hashes verified). `ApolloHidBackend` scopes `WgiCompatSession` for DS5/Edge (skipped with a physical DS5) and releases it on disconnect. Independent `apollo-hid-detect` PASS: HID/DI/Raw/WGI/SDL3 for generic/DS4/DS5/Switch/Steam; Xbox Series XUSB XInput slot 0 + WGI Gamepad + SDL3; libScePad accepts the 275-byte DualSense. Driver conformance **92/92 + fuzz 5.000** against 0.1.6.0; 22/22 client tests. Previous binary backed up as `apollo.exe.bak-before-wgi-compat-20261208-195139` |
 | Deployment 2026-12-08 17:55 (superseded) | Host **1.0.10-dirty** deployed: SHA-256 `B2D4FFCFE3FA86231CCD2FA89827BA767AE474849D4C83133F9FAE51EAB6F9E0`, 238.901.568 B; `ApolloService` Running/Automatic; `ctest` passes (`test_sunshine` 100%). Xbox composite HID and XUSB now use **separate ContainerIDs** (1.0.8+): the shared container let `xinputhid` drain the HID `ReadFile` queue (`HidD_GetInputReport` returned the latest report, but SDL2/HIDAPI, DirectInput and joy.cpl got zero reads, so ES detected the pad without input). 1.0.10 recreates the retained pads once, ~25 s after launching RetroBat, serialized with `input_t::recreating_gamepads`; ES receives the pad as hotplug. `ReadFile` was verified live after the single recreation and a synthetic composite moved the ES UI (3D SEN/2048). **Open:** the live client pad is still detected by ES but the final button test after the 1.0.10 recreation is pending (the 17:52 run disconnected before the test). Full evidence: `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`; driver integration note: `apollo HID/docs/INCIDENT-HID-XUSB-CONTAINER-2026-12-08.md`. Driver 0.1.5.9 unchanged |
 | Previous state (2026-12-08, 1.0.7) | Host **1.0.7-dirty** deployed: SHA-256 `E3D8C84362B71B99A000FA72A5E16BF5E33C9AC682C52C6C1EC201FC3D1F478E`, 238.873.185 B; `ApolloService` Running/Automatic, four ports listening, `Apollo HID gamepad driver is available`. Host CTest passed (test_sunshine 100%); ApolloInput core tests pass. Xbox 360/One/Series/Elite now create a **composite HID + XUSB/XInput pad** under one container GUID (later found to drain the HID `ReadFile` queue; 1.0.8 separates them): the HID sibling uses the Xbox Series descriptor (`045E:0B12`) so SDL2/EmulationStation/DirectInput see it, while XInput games keep the XUSB interface. The host feeds both from the same state and deduplicates feedback. Automatic PlayStation clients still select **DualShock 4**, `gamepad = x360` is accepted with `apollohid`, and the feedback callback no longer races `rebind_gamepad()`. The `retrobat` app is back to `gamepad = auto`. Driver 0.1.5.9 remains OK; cleanup reports 0 non-present Apollo devnodes and 0 orphans. Previous 1.0.6 binary backed up in `deploy-backups\manual-2026-12-08-composite`; 1.0.4 in `deploy-backups\manual-2026-12-08-ds4-auto`. Live validation: the composite is present (VHF HID + XUSB, same container `{BFDA546E-0934-53C9-82CB-0748BCDADB68}`) and RetroBat's SDL2 2.32.8 enumerates/opens it as `Xbox Series X Controller` (`045E:0B12`, 6 axes, 16 buttons). ES needs the HIDAPI GUID `0300115b5e040000120b000000056800`; the mapping was added with backup `es_input.cfg.bak-2026-12-08-apollo-composite`. **Superseded blocker:** the virtual pad state was reported neutral (XInput buttons/axes 0) while the pad existed; later captured live, and the real HID blocker was the shared-container `ReadFile` starvation. See `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md` |
@@ -611,7 +613,7 @@ use the XUSB/XInput companion.
 
 | Priority | Item | Notes |
 |---|---|---|
-| High | Deployed binary vs tagged source | The live host is the working-tree build `C4CB7193...DCFB4` (`1.0.10-dirty`) from tag `0596d9a9` plus the 2026-12-09 fixes. The fixes were pushed as `1ec6da2e`; CI is running. The clean tag build `78F58EE5...` is not deployed, so a re-tag or a new `rc.2` is still required before calling the tag validated |
+| Low | Deployed binary provenance | The live host is the working-tree build `C4CB7193...DCFB4` (`1.0.10-dirty`); the clean **1.0.10** release build (`316DC69B...4364`) is published in the `v1.0.10` release with green CI. Both are the same source; the service stays on the dirty build until the next validated redeploy. |
 | High | Real pairing/streaming with Artemis | Firewall/Private network, credentials, PIN/OTP, video/audio/input, close session |
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
 | High | NSIS installer on a clean machine | Install, upgrade, uninstall and SudoVDA; validate Apollo HID as a separately installed driver package |
@@ -630,9 +632,9 @@ use the XUSB/XInput companion.
 ## How to run a real test
 
 1. Install Apollo with `Apollo-1.0.10-win64-setup.exe` (current release,
-   development-signed) or `Apollo-1.0.4-win64-setup.exe` (stable), or extract
-   the matching portable ZIP. Local release assets are staged in
-   `cmake-build-release\release-staging-20261209`.
+   unsigned) or `Apollo-1.0.4-win64-setup.exe` (previous stable), or extract
+   the matching portable ZIP. Release assets are published on the
+   `v1.0.10` GitHub release; local copies are in `_update\dist`.
 2. Open `https://<host>:47990/welcome` and create credentials.
 3. Allow `apollo.exe` in Windows Firewall and use a Private network profile.
 4. Add the host in Artemis (automatic discovery or manual IP).
