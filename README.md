@@ -79,9 +79,10 @@ The full Git history, authorship, GPL-3.0 license, and upstream notices are reta
 
 ## Current status
 
-**Apollo 2026 v1.0.10** is the current **testing prerelease** (it supersedes
-`v1.0.10-rc.1`); the latest stable release is **1.0.4**. It is based on
-Sunshine `2026.1116.25010` and
+**Apollo 2026 v1.0.10** is the current published release (it supersedes
+`v1.0.10-rc.1` and the previous stable `1.0.4`). The host binaries are
+unsigned and the separate Apollo HID driver is development-signed. It is based
+on Sunshine `2026.1116.25010` and
 adds the Apollo HID input-detection layer, the composite HID + XUSB Xbox pad
 with separate ContainerIDs, and the optional USB/IP GIP identity sidecar.
 
@@ -89,7 +90,7 @@ with separate ContainerIDs, and the optional USB/IP GIP identity sidecar.
 > **1.0.10-dirty** working-tree build (`C4CB7193...DCFB4`) from tag `0596d9a9`
 > plus the 2026-12-09 fixes, with `ApolloService` Running, driver 0.1.6.0,
 > Web UI `index-D_V1gbwT.js` and the sidecar feedback DLL installed. The clean
-> **v1.0.10** build of the same source is the current testing prerelease, with
+> **v1.0.10** build of the same source is the current published release, with
 > its host, portable, driver and checksum assets on the release page. See
 > [docs/status.md](docs/status.md).
 

@@ -1,6 +1,6 @@
 # Apollo 2026 — current status
 
-## Testing prerelease v1.0.10 (2026-12-09)
+## Current release v1.0.10 (2026-12-09)
 
 The host installer, portable ZIP, Apollo HID manual-install ZIP, manifest, and
 SHA-256 files were rebuilt from the v1.0.10 release commit on `main`, which
@@ -8,8 +8,8 @@ supersedes `v1.0.10-rc.1`. The HID package is
 driver **0.1.6.0**, built with the production ACL and signed with a local
 development certificate. Apollo checks stable and testing prerelease driver
 manifests at startup and every 24 hours, then offers only a manual download.
-The prerelease is for controlled testing; the driver is not production-ready
-or generally distributed. Stable publication remains gated on a publicly
+The release is for controlled use; the driver is not production-ready or
+generally distributed. Stable publication remains gated on a publicly
 trusted OV signature and the validation in the private driver's readiness docs.
 
 > Last updated: **2026-12-09**.
@@ -166,7 +166,7 @@ trusted OV signature and the validation in the private driver's readiness docs.
 | Item | Value |
 |---|---|
 | Product | Apollo 2026 |
-| Version | **1.0.10 testing prerelease published** (supersedes `1.0.10-rc.1`); **1.0.4 stable published**; 1.0.5 RC unpublished |
+| Version | **1.0.10 current release published** (supersedes `1.0.10-rc.1` and `1.0.4`); 1.0.4 artifacts remain available; 1.0.5 RC unpublished |
 | Upstream base | Sunshine `2026.1116.25010` (`5716a2ac`) |
 | Git tag | **`v1.0.10`** (annotated) on `main`; `v1.0.10-rc.1` remains at `0596d9a9` as history |
 | GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.10 |
@@ -174,9 +174,9 @@ trusted OV signature and the validation in the private driver's readiness docs.
 | Publisher metadata | Apollo 2026 — https://github.com/leonidas10009/Apollo_2026 |
 | License | GPL-3.0-only |
 
-### Published testing prerelease artifacts (1.0.10)
+### Published release artifacts (1.0.10)
 
-Published 2026-12-09 as a **prerelease**. The installer and portable ZIP include
+Published 2026-12-09 as the **current release**. The installer and portable ZIP include
 the self-contained `apollo-identityd` sidecar. The Apollo HID driver is a
 separate download (`Apollo-HID-Driver-win64.zip`, 0.1.6.0) and is not installed
 by the host installer.
@@ -629,7 +629,7 @@ use the XUSB/XInput companion.
 
 ## How to run a real test
 
-1. Install Apollo with `Apollo-1.0.10-win64-setup.exe` (testing prerelease,
+1. Install Apollo with `Apollo-1.0.10-win64-setup.exe` (current release,
    development-signed) or `Apollo-1.0.4-win64-setup.exe` (stable), or extract
    the matching portable ZIP. Local release assets are staged in
    `cmake-build-release\release-staging-20261209`.
