@@ -7,8 +7,8 @@ displays. It does not install Apollo HID.
 ## Apollo HID gamepad driver
 
 Download the x64 UMDF2 + VHF package from the
-[Apollo 1.0.10 testing prerelease](https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.10-rc.1),
-along with its [SHA-256 file](https://github.com/leonidas10009/Apollo_2026/releases/download/v1.0.10-rc.1/SHA256SUMS-Apollo-HID-Driver.txt).
+[Apollo 1.0.10 testing prerelease](https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.10),
+along with its [SHA-256 file](https://github.com/leonidas10009/Apollo_2026/releases/download/v1.0.10/SHA256SUMS-Apollo-HID-Driver.txt).
 The host can start and stream without this driver. Install it only when using
 `gamepad_driver = apollohid`.
 
@@ -60,7 +60,7 @@ matches its digest and size against GitHub's release asset metadata before it
 announces an update. For example, from the artifact directory:
 
 ```powershell
-  gh release upload v1.0.10-rc.1 `
+  gh release upload v1.0.10 `
   .\Apollo-HID-Driver-win64.zip `
   .\SHA256SUMS-Apollo-HID-Driver.txt `
   .\Apollo-HID-Driver-release.json
@@ -69,7 +69,7 @@ announces an update. For example, from the artifact directory:
 Replace the example tag with the Apollo release tag being published.
 Do not upload only the ZIP: without the manifest, the server will not report a
 driver version or offer the package. Verify the SHA file and ZIP after upload.
-The prepared `v1.0.10-rc.1` / driver `0.1.6.0` candidate is a testing
+The prepared `v1.0.10` / driver `0.1.6.0` candidate is a testing
 prerelease signed by a development certificate. It is for controlled manual
 installations only; do not describe it as production-ready. A stable/general
 release requires a publicly trusted code-signing certificate and the remaining

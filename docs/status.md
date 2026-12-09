@@ -1,9 +1,10 @@
 # Apollo 2026 — current status
 
-## Testing prerelease v1.0.10-rc.1 (2026-12-09)
+## Testing prerelease v1.0.10 (2026-12-09)
 
 The host installer, portable ZIP, Apollo HID manual-install ZIP, manifest, and
-SHA-256 files were built from the current `main` worktree. The HID package is
+SHA-256 files were rebuilt from the v1.0.10 release commit on `main`, which
+supersedes `v1.0.10-rc.1`. The HID package is
 driver **0.1.6.0**, built with the production ACL and signed with a local
 development certificate. Apollo checks stable and testing prerelease driver
 manifests at startup and every 24 hours, then offers only a manual download.
@@ -24,12 +25,12 @@ trusted OV signature and the validation in the private driver's readiness docs.
 > the sidecar feedback DLL is installed:
 > `2EDBF9D7FBBD8DFA76CCE75A9B72078EA3D0DFE19E06FC64EF98CB3375225DBE`.
 >
-> The tagged source is `0596d9a9` (`v1.0.10-rc.1`). The clean build of that tag
-> is `1.0.10` (SHA-256 `78F58EE5...1AFC2D`); it is **not deployed** and its
-> published tag does not contain the local fixes. The working tree includes
-> `85ab07fd` (Xbox GIP feedback sidecar), `f0aeaef0` (separate
-> stable/prerelease HID update checks) and `0596d9a9` (CI/docs), plus the
-> 2026-12-09 fixes.
+> The **v1.0.10** testing tag supersedes `v1.0.10-rc.1` (`0596d9a9`) and points
+> at a clean `main` commit that includes `85ab07fd` (Xbox GIP feedback
+> sidecar), `f0aeaef0` (separate stable/prerelease HID update checks),
+> `1ec6da2e` (CI/config fixes) and the tray-icon CI fix. The clean `1.0.10`
+> build is published in the `v1.0.10` release and is functionally identical to
+> the deployed `1.0.10-dirty` binary.
 >
 > Driver **0.1.6.0** is installed (`ROOT\SYSTEM\0001 = OK`, `oem18.inf`).
 > GIP rumble is **not validated** yet; the sidecar is started per USB/IP app and
@@ -46,14 +47,14 @@ trusted OV signature and the validation in the private driver's readiness docs.
 > been applied.
 >
 > Host CTest on the current build passes after the 2026-12-09 fixes:
-> **974 tests / 960 passed / 14 skipped / 0 failed**. Two blockers were
+> **974 tests / 960 passed / 14 skipped / 0 failed**. Three blockers were
 > reproduced and fixed: the test target was missing the vendored
 > `libs/apollo-hid/include` path (`src/updates.cpp` could not find
-> `apollo/hid/driver_version.hpp`), and `gamepad_backend`/`gamepad_identity`
-> were missing from `configuration.md`, `config_tabs.json` and `en.json`.
-> GitHub Actions run `48351616489` (Native Windows) failed on the first. The
-> fixes were committed as `1ec6da2e` and pushed to `main`; CI run
-> `48366262191` (Native Windows) and `48366262750` (CI) are in progress.
+> `apollo/hid/driver_version.hpp`); `gamepad_backend`/`gamepad_identity` were
+> missing from `configuration.md`, `config_tabs.json` and `en.json`; and the
+> tray visual test only received SVG sources, so run `48366616252` failed on
+> the missing `apollo.ico` asset. All three fixes are committed on `main` and
+> validated by the `CI` and `Native Windows` workflows.
 >
 > **Previous state (2026-12-08 17:55, superseded):**
 > `ApolloService` is **Running / Automatic**. The deployed host is
@@ -164,31 +165,26 @@ trusted OV signature and the validation in the private driver's readiness docs.
 | Item | Value |
 |---|---|
 | Product | Apollo 2026 |
-| Version | **1.0.10-rc.1 testing prerelease published**; **1.0.4 stable published**; 1.0.5 RC unpublished; 1.0.6-1.0.10 local deployments only |
+| Version | **1.0.10 testing prerelease published** (supersedes `1.0.10-rc.1`); **1.0.4 stable published**; 1.0.5 RC unpublished |
 | Upstream base | Sunshine `2026.1116.25010` (`5716a2ac`) |
-| Git tag | **`v1.0.10-rc.1`** at `0596d9a9` (annotated tag `1c18558d`); **`v1.0.4`** stable |
-| GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.10-rc.1 |
+| Git tag | **`v1.0.10`** (annotated) on `main`; `v1.0.10-rc.1` remains at `0596d9a9` as history |
+| GitHub release | https://github.com/leonidas10009/Apollo_2026/releases/tag/v1.0.10 |
 | Windows executable | `apollo.exe` (internal CMake target `sunshine`) |
 | Publisher metadata | Apollo 2026 — https://github.com/leonidas10009/Apollo_2026 |
 | License | GPL-3.0-only |
 
-### Published testing prerelease artifacts (1.0.10-rc.1)
+### Published testing prerelease artifacts (1.0.10)
 
 Published 2026-12-09 as a **prerelease**. The installer and portable ZIP include
 the self-contained `apollo-identityd` sidecar. The Apollo HID driver is a
 separate download (`Apollo-HID-Driver-win64.zip`, 0.1.6.0) and is not installed
 by the host installer.
 
-| Artifact | Size | SHA-256 |
-|---|---:|---|
-| `Apollo-1.0.10-win64-setup.exe` (NSIS, dev-signed) | 79,192,920 bytes | `28ff780f42101ab970d95ee2dbe8287b450daf679019d7000d0922f3d76e56e1` |
-| `Apollo-1.0.10-win64-portable.zip` (dev-signed) | 107,484,523 bytes | `400e859749629312bacdb8834af7ac940f1207af60571db71397d0cfff85d651` |
-| `Apollo-HID-Driver-win64.zip` (driver 0.1.6.0) | 648,610 bytes | `a34677a2add906bb1432c0fb665e9f9f2ce62de3cac79c3f7344385f23878dc1` |
-
-The local `cmake-build-release\release-staging-20261209` directory contains the
-same asset names. The deployed `apollo.exe` is now the 2026-12-09 working-tree
-build (`C4CB7193...DCFB4`), **not** the clean tag build
-(`78F58EE5...1AFC2D`) and not the published asset.
+The rebuilt 1.0.10 assets replace the `1.0.10-rc.1` files. Sizes and SHA-256
+values are published in `SHA256SUMS-1.0.10.txt`,
+`SHA256SUMS-Apollo-HID-Driver.txt` and `Apollo-HID-Driver-release.json` on the
+release page. The deployed `apollo.exe` is the `C4CB7193...DCFB4` working-tree
+build of the same source; the release asset is its clean `1.0.10` build.
 
 ### Published stable release artifacts (1.0.4)
 
@@ -272,7 +268,7 @@ Built from commit `9ba0cb3799d62573c0fefa1d878a2c524461bfb0` with a clean tree:
 | Deployment 2026-12-07 (superseded) | Apollo HID **0.1.5.9** installed and `OK` (`ROOT\SYSTEM\0001`, development ACL); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **0 remaining Apollo phantoms**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; final host suite **972 tests / 958 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending. Test signing set to **No** on 2026-12-06 (reboot pending); Secure Boot remains **off** |
 | `git diff --check` | Clean before release |
 | Release packages | CPack Windows installer and portable ZIP, plus a separate Apollo HID driver ZIP; release checksums cover all generated assets |
-| Signing | Published 1.0.4 artifacts are unsigned. The 1.0.5 RC and 1.0.10-rc.1 installer/portable binaries are signed with the local development certificate; public OV/SignPath signing remains pending |
+| Signing | Published 1.0.4 artifacts are unsigned. The 1.0.5 RC and 1.0.10 installer/portable binaries are signed with the local development certificate; public OV/SignPath signing remains pending |
 | Apollo HID host hardware | Not revalidated in this hotfix; physical multi-pad and feedback checks remain open |
 
 ## Current controller backend state
@@ -287,8 +283,8 @@ Built from commit `9ba0cb3799d62573c0fefa1d878a2c524461bfb0` with a clean tree:
   included in the existing `all` policy. On this machine it is configured in
   `sunshine.conf`; the service is Running, driver **0.1.6.0** is installed and
   the deployed host is **1.0.10-dirty** (`C4CB7193...DCFB4`), the working-tree
-  build with the 2026-12-09 fixes. The clean `v1.0.10-rc.1` build (`1.0.10`)
-  is not deployed.
+  build with the 2026-12-09 fixes. The clean `v1.0.10` build is the published
+  release asset; the live service still runs the equivalent working-tree build.
 - ApolloInput Nova **0.4.2** adds the composite HID + XUSB Xbox path with
   separate ContainerIDs, `create_with_identity()`,
   `create_compatible_with_identity()` and `reap_stale_devices()`. The host
@@ -619,7 +615,7 @@ use the XUSB/XInput companion.
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
 | High | NSIS installer on a clean machine | Install, upgrade, uninstall and SudoVDA; validate Apollo HID as a separately installed driver package |
 | Medium | Virtual HID Broker license | Only needed when that backend is selected; Apollo HID covers extended profiles for free |
-| Medium | Code signing | Published 1.0.4 artifacts are unsigned; the 1.0.5 RC and 1.0.10-rc.1 are development-signed. Public OV/SignPath signing is still pending |
+| Medium | Code signing | Published 1.0.4 artifacts are unsigned; the 1.0.5 RC and 1.0.10 are development-signed. Public OV/SignPath signing is still pending |
 | Medium | End-to-end power actions from Artemis | Test `/servercmd` with a paired device and `server_cmd`; verify shutdown, restart and cancel |
 | Medium | Apollo HID host hardware validation | Verify buttons, axes, feedback, touch/motion and clean disconnect with the installed driver; currently not covered by host CTest |
 | Medium | DualSense/Edge game validation | Native USB `0x01` (64 B), BT `0x31` and feature reports are implemented; touchpad/IMU/adaptive-trigger validation in a real game remains pending |

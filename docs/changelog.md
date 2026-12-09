@@ -1,6 +1,23 @@
 # Changelog
 
-## Unreleased
+## Apollo 2026 1.0.10 — 2026-12-09
+
+### Release build and CI fixes (2026-12-09)
+
+- **Native Windows CI repaired.** `test_sunshine` now receives the vendored
+  `libs/apollo-hid/include` path, so `src/updates.cpp` finds
+  `apollo/hid/driver_version.hpp` on a clean checkout. The tray visual test
+  also receives the platform icon set it validates (`.ico` on Windows, PNG on
+  macOS) instead of only the SVG sources, which fixes the missing
+  `test_assets/web/images/apollo.ico` failure in run `48366616252`.
+- **Gamepad identity options exposed.** `gamepad_backend` and
+  `gamepad_identity` are documented in `docs/configuration.md` and editable in
+  the Web UI Input panel (`config_tabs.json` and `en.json`), so USB/IP GIP apps
+  can be configured without editing `apps.json` by hand.
+- **ApolloInput Nova version corrected to 0.4.2** in the public header and
+  documentation, matching CMake and the changelog.
+- The Web UI bundle was rebuilt (`index-D_V1gbwT.js`) and deployed together
+  with the host and the feedback sidecar.
 
 ### Apollo identity sidecar (2026-12-08)
 
