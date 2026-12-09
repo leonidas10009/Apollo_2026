@@ -5,6 +5,7 @@
 #pragma once
 
 // standard includes
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -56,6 +57,22 @@ namespace input {
    * @param session_id Stable paired-client identity used by alloc().
    */
   void terminate_gamepads(std::string_view session_id);
+
+  /**
+   * @brief Recreate every retained virtual gamepad without changing its profile.
+   *
+   * The virtual HID devnodes are rebuilt so SDL frontends that only attach an
+   * input reader to hotplugged pads can open them again. Controller numbers,
+   * profiles and feedback queues are preserved.
+   */
+  void recreate_gamepads();
+
+  /**
+   * @brief Schedule a gamepad recreation after an application launch.
+   *
+   * @param delay Time to wait before rebuilding the retained virtual gamepads.
+   */
+  void schedule_gamepad_recreation(std::chrono::milliseconds delay);
 
   /**
    * @brief Initialize global input resources and platform backends.

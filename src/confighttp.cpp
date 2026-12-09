@@ -1445,6 +1445,19 @@ namespace confighttp {
         return;
       }
 
+      // The Web UI does not edit the Apollo identity settings yet. Keep them
+      // when an existing app is saved, otherwise editing RetroBat in the UI
+      // would silently remove the USB/IP backend and break controller
+      // detection again.
+      if (index >= 0 && static_cast<std::size_t>(index) < apps_node.size()) {
+        const auto &existing = apps_node[index];
+        for (const auto *key : {"gamepad_backend", "gamepad_identity"}) {
+          if (!input_tree.contains(key) && existing.contains(key)) {
+            input_tree[key] = existing[key];
+          }
+        }
+      }
+
       // New apps must own a UUID before they reach proc::refresh(). Editing an
       // existing app without sending its UUID must keep the original identity,
       // otherwise virtual-display persistence and client app IDs would change.
@@ -2753,6 +2766,7 @@ namespace confighttp {
     nlohmann::json output_tree;
     output_tree["virtualhid"] = get_virtualhid_driver_status();
     output_tree["vigembus"] = get_vigembus_driver_status();
+    output_tree["apollohid"] = updates::apollo_hid_status();
     send_response(response, output_tree);
   }
 

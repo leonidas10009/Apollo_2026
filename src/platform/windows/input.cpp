@@ -31,6 +31,7 @@
 
 // local includes
 #include "apollo_hid_reaper.h"
+#include "apollo_identity.h"
 #include "input.h"
 #include "misc.h"
 #include "src/config.h"
@@ -982,16 +983,33 @@ namespace platf {
       const auto profile = apollo_profile(metadata);
       const auto identity_key = std::string {"pad/"} + apollo::input::to_string(profile) + "/" +
                                 std::to_string(id.globalIndex);
+      const auto use_identity = config::input.gamepad_backend == "usbip"sv &&
+                                (profile == apollo::input::Profile::xbox_one ||
+                                 profile == apollo::input::Profile::xbox_series ||
+                                 profile == apollo::input::Profile::xbox_elite);
       BOOST_LOG(info) << "Apollo HID gamepad "sv << id.globalIndex << " profile "sv
                       << apollo_profile_name(profile)
-                      << (apollo_profile_is_xusb(profile) ? " via XUSB/XInput"sv : " via HID"sv);
-      // Xbox profiles use the native XUSB/XInput path. Do not fall back to a
-      // HID profile: an emulator that asks for XInput would silently receive a
-      // DirectInput pad again.
-      if (apollo_profile_is_xusb(profile)) {
+                      << (use_identity ? " via USB/IP identity"sv :
+                          apollo_profile_is_xusb(profile) ? " via XUSB/XInput"sv :
+                                                            " via HID"sv);
+
+      if (use_identity) {
+        slot.device = apollo_identity::create_device(
+          profile, identity_key, config::input.gamepad_identity, &error);
+        if (!slot.device) {
+          BOOST_LOG(warning) << "Apollo identity backend could not create gamepad "sv
+                             << id.globalIndex << ": "sv << error
+                             << "; falling back to XUSB/XInput"sv;
+        }
+      }
+
+      // Xbox profiles use the native XUSB/XInput path by default. Do not fall
+      // back to a HID profile: an emulator that asks for XInput would silently
+      // receive a DirectInput pad again.
+      if (!slot.device && apollo_profile_is_xusb(profile)) {
         slot.device = raw->apollohid->create_with_identity(
           profile, "Apollo Stream Controller", identity_key, &error);
-      } else {
+      } else if (!slot.device) {
         slot.device = raw->apollohid->create_compatible_with_identity(
           profile, "Apollo Stream Controller", identity_key, &error);
       }

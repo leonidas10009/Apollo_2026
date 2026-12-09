@@ -35,6 +35,7 @@
 #include "utility.h"
 
 #ifdef _WIN32
+  #include <apollo/hid/driver_version.hpp>
   #include "platform/windows/utf_utils.h"
 
   #include <Windows.h>
@@ -51,6 +52,19 @@ namespace updates {
     constexpr auto APPLY_HANDOFF_TIMEOUT = 15min;  ///< How long a launched installer may block another update attempt.
 
     constexpr auto PORTABLE_ASSET_SUFFIX = "portable.zip"sv;  ///< Portable package suffix published in release assets.
+    constexpr auto APOLLO_HID_PACKAGE_NAME = "Apollo-HID-Driver-win64.zip"sv;
+    constexpr auto APOLLO_HID_MANIFEST_NAME = "Apollo-HID-Driver-release.json"sv;
+    constexpr auto APOLLO_HID_RELEASE_PREFIX = "https://github.com/leonidas10009/Apollo_2026/releases/download/"sv;
+
+    struct apollo_hid_release_t {
+      std::string version;
+      std::string html_url;
+      std::string download_url;
+      std::string digest;
+      std::int64_t size {};
+      std::string published_at;
+      bool prerelease {};
+    };
 
     /**
      * @brief Mutable update state shared with the HTTP API and tray notifier.
@@ -59,8 +73,11 @@ namespace updates {
       std::optional<release_t> stable;
       std::optional<release_t> prerelease;
       std::optional<release_t> update;
+      std::optional<apollo_hid_release_t> apollo_hid;
       std::chrono::system_clock::time_point checked_at;
+      std::chrono::system_clock::time_point apollo_hid_checked_at;
       std::string error;
+      std::string apollo_hid_error;
       bool checking {};
       bool applying {};
       std::string apply_message;
@@ -501,6 +518,86 @@ namespace updates {
       }
 
       return true;
+    }
+
+    /**
+     * @brief Read Apollo HID package metadata attached to a published Apollo release.
+     *
+     * The manifest is a small JSON asset produced by package-apollohid-driver.ps1.
+     * Its version and digest are cross-checked against the package asset metadata
+     * returned by the GitHub Releases API.
+     */
+    std::optional<apollo_hid_release_t> apollo_hid_release_from_json(const nlohmann::json &release, std::string &error) {
+      if (!release.is_object() || release.value("draft", false)) {
+        error = "The Apollo release is not published";
+        return std::nullopt;
+      }
+
+      const auto html_url = release.value("html_url", std::string {});
+      const auto published_at = release.value("published_at", std::string {});
+      const nlohmann::json *package_asset = nullptr;
+      const nlohmann::json *manifest_asset = nullptr;
+      if (release.contains("assets") && release["assets"].is_array()) {
+        for (const auto &asset : release["assets"]) {
+          if (!asset.is_object()) {
+            continue;
+          }
+          const auto name = asset.value("name", std::string {});
+          if (name == APOLLO_HID_PACKAGE_NAME) {
+            package_asset = &asset;
+          } else if (name == APOLLO_HID_MANIFEST_NAME) {
+            manifest_asset = &asset;
+          }
+        }
+      }
+      if (!package_asset || !manifest_asset) {
+        error = "The latest Apollo release is missing the Apollo HID package or release manifest";
+        return std::nullopt;
+      }
+
+      const auto package_url = package_asset->value("browser_download_url", std::string {});
+      const auto manifest_url = manifest_asset->value("browser_download_url", std::string {});
+      const auto package_digest = package_asset->value("digest", std::string {});
+      const auto package_size = package_asset->value("size", static_cast<std::int64_t>(0));
+      const auto manifest_size = manifest_asset->value("size", static_cast<std::int64_t>(0));
+      if (!package_url.starts_with(APOLLO_HID_RELEASE_PREFIX) ||
+          !manifest_url.starts_with(APOLLO_HID_RELEASE_PREFIX) ||
+          package_size <= 0 || manifest_size <= 0 || manifest_size > 64 * 1024 ||
+          package_digest.empty()) {
+        error = "The Apollo HID release assets have invalid URLs, sizes, or SHA-256 metadata";
+        return std::nullopt;
+      }
+
+      nlohmann::json manifest;
+      if (!http_get_json(manifest_url, manifest, error)) {
+        return std::nullopt;
+      }
+      if (!manifest.is_object() || manifest.value("schema_version", 0) != 1 ||
+          manifest.value("package_file", std::string {}) != APOLLO_HID_PACKAGE_NAME ||
+          manifest.value("package_size", static_cast<std::int64_t>(0)) != package_size ||
+          !digest_matches(package_digest, manifest.value("package_sha256", std::string {}))) {
+        error = "The Apollo HID release manifest does not match the published package asset";
+        return std::nullopt;
+      }
+
+      const auto version = manifest.value("driver_version", std::string {});
+      if (version.empty() || !std::ranges::all_of(version, [](const unsigned char character) {
+            return std::isdigit(character) || character == '.';
+          }) ||
+          version.front() == '.' || version.back() == '.' || version.find("..") != std::string::npos) {
+        error = "The Apollo HID release manifest has an invalid driver version";
+        return std::nullopt;
+      }
+
+      return apollo_hid_release_t {
+        .version = version,
+        .html_url = html_url,
+        .download_url = package_url,
+        .digest = package_digest,
+        .size = package_size,
+        .published_at = published_at,
+        .prerelease = release.value("prerelease", false),
+      };
     }
 
     /**
@@ -1117,6 +1214,7 @@ namespace updates {
     output["platform"] = std::string {SUNSHINE_PLATFORM};
     output["notify_pre_releases"] = config::sunshine.notify_pre_releases;
     output["apply_supported"] = apply_supported();
+    output["apollo_hid"] = apollo_hid_status();
 
     auto last_result = read_last_result();
     {
@@ -1168,6 +1266,56 @@ namespace updates {
     return output;
   }
 
+  nlohmann::json apollo_hid_status() {
+    nlohmann::json output {
+      {"installed", false},
+      {"installed_version", ""},
+      {"available", false},
+      {"update_available", false},
+      {"latest_version", ""},
+      {"prerelease", false},
+      {"download_url", ""},
+      {"release_url", ""},
+      {"digest", ""},
+      {"size", 0},
+      {"checked_at", ""},
+      {"error", ""},
+    };
+
+#ifdef _WIN32
+    if (const auto version = apollo::hid::installed_driver_version()) {
+      output["installed"] = true;
+      output["installed_version"] = apollo::hid::format_driver_version(*version);
+    }
+#else
+    output["error"] = "Apollo HID driver updates are available on Windows hosts only";
+#endif
+
+    const std::scoped_lock lock {state_mutex};
+    output["available"] = state.apollo_hid.has_value();
+    output["checked_at"] = state.apollo_hid_checked_at.time_since_epoch().count() == 0 ?
+                             std::string {} : iso8601(state.apollo_hid_checked_at);
+    if (!state.apollo_hid_error.empty()) {
+      output["error"] = state.apollo_hid_error;
+    }
+    if (state.apollo_hid) {
+      output["latest_version"] = state.apollo_hid->version;
+      output["prerelease"] = state.apollo_hid->prerelease;
+      output["download_url"] = state.apollo_hid->download_url;
+      output["release_url"] = state.apollo_hid->html_url;
+      output["digest"] = state.apollo_hid->digest;
+      output["size"] = state.apollo_hid->size;
+#ifdef _WIN32
+      if (state.apollo_hid_error.empty() && output["installed"].get<bool>()) {
+        output["update_available"] = version_greater(
+          state.apollo_hid->version,
+          output["installed_version"].get<std::string>());
+      }
+#endif
+    }
+    return output;
+  }
+
   bool check_now() {
     std::unique_lock check_lock {check_mutex, std::try_to_lock};
     if (!check_lock.owns_lock()) {
@@ -1201,23 +1349,37 @@ namespace updates {
 
       std::optional<release_t> stable;
       std::optional<release_t> prerelease;
+      std::optional<apollo_hid_release_t> apollo_hid_release;
+      std::string apollo_hid_error;
 
       try {
         if (stable_ok) {
           stable = release_from_json(stable_tree, false);
+          apollo_hid_release = apollo_hid_release_from_json(stable_tree, apollo_hid_error);
+        } else {
+          apollo_hid_error = stable_error;
         }
         if (releases_ok && releases_tree.is_array()) {
           for (const auto &release : releases_tree) {
             if (!release.is_object() || release.value("draft", false) || !release.value("prerelease", false)) {
               continue;
             }
-            prerelease = release_from_json(release, true);
-            if (prerelease) {
-              break;
+            std::string candidate_error;
+            auto candidate_driver = apollo_hid_release_from_json(release, candidate_error);
+            if (candidate_driver && (!apollo_hid_release ||
+                                     version_greater(candidate_driver->version, apollo_hid_release->version))) {
+              apollo_hid_release = std::move(candidate_driver);
+              apollo_hid_error.clear();
+            } else if (apollo_hid_error.empty() && !candidate_error.empty()) {
+              apollo_hid_error = std::move(candidate_error);
+            }
+            if (!prerelease) {
+              prerelease = release_from_json(release, true);
             }
           }
         }
       } catch (const std::exception &e) {
+        apollo_hid_error = std::format("Unable to parse Apollo HID release metadata: {}", e.what());
         const std::scoped_lock lock {state_mutex};
         state.error = std::format("Unable to parse release data: {}", e.what());
       }
@@ -1249,6 +1411,17 @@ namespace updates {
           state.error = stable_ok && releases_ok ? std::string {} : (stable_ok ? releases_error : stable_error);
         } else {
           state.error = stable_error.empty() ? releases_error : stable_error;
+        }
+        if (stable_ok || releases_ok) {
+          state.apollo_hid_checked_at = std::chrono::system_clock::now();
+          if (apollo_hid_release) {
+            state.apollo_hid = std::move(apollo_hid_release);
+            state.apollo_hid_error.clear();
+          } else {
+            state.apollo_hid_error = apollo_hid_error;
+          }
+        } else {
+          state.apollo_hid_error = apollo_hid_error;
         }
 
         if (state.update && state.update->version != state.notified_version) {

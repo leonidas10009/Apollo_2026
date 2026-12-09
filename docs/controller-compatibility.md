@@ -1,5 +1,14 @@
 # Controller Compatibility Study — ApolloInput Nova
 
+> **2026-12-08 update:** the Xbox composite HID sibling and XUSB companion use
+> **separate ContainerIDs** (`host 1.0.8+`). Sharing the HID serial's container
+> made the `xinputhid` upper filter on the XUSB node drain the HID `ReadFile`
+> queue: `HidD_GetInputReport` worked, but SDL2/HIDAPI, DirectInput and joy.cpl
+> received no reports. Apollo 1.0.10 also recreates the retained pads once,
+> ~25 s after launching RetroBat, so EmulationStation opens the virtual HID as a
+> hotplug device. The open live-validation item is documented in
+> `docs/INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`.
+
 > **2026-12-06 update:** Xbox 360/One/Series/Elite now use the Apollo HID
 > **XUSB/XInput companion** (`apollohid_xusb`), not the HID profiles or
 > ViGEmBus. ViGEmBus and `libvirtualhid` are **legacy and unsupported** on this
@@ -77,7 +86,7 @@ the subset it can actually expose through `DeviceInfo::capabilities`.
 
 | Backend | Platform | Profiles | Backend-specific capabilities | Requirements |
 |---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox exposes HID + XUSB/XInput composite interfaces | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite create an HID sibling (Xbox Series descriptor) plus the XUSB/XInput companion under one container | Apollo HID driver 0.1.5.9 packaged (protocol 3; 0.1.0.6+ supported) |
+| Apollo HID | Windows | All built-in profiles; DualSense is native, Switch/Steam use compatibility HID descriptors, Xbox exposes HID + XUSB/XInput composite interfaces | DS4/DS5 rumble, lightbar, player LEDs and native DualSense touchpad/IMU/battery; up to 8 independent pads. Xbox 360/One/Series/Elite create an HID sibling (Xbox Series descriptor) plus the XUSB/XInput companion with **separate ContainerIDs** (1.0.8+), plus a one-shot hotplug recreation after a RetroBat launch (1.0.10). WGI: XUSB `xinputhid` re-arrival (gamepad) and a scoped DS5 GameInput mapping (raw controller) | Apollo HID driver 0.1.6.0 packaged (protocol 3; 0.1.0.6+ supported); client/core 0.8.0 with `apollo-hid-detect` |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; other profiles via `create_compatible()` | Xbox 360 rumble; DS4 rumble, lightbar, IMU, touchpad | ViGEmBus 1.22.0 installed |
 | uinput | Linux | Every built-in profile | Buttons, sticks, triggers, D-pad, paddles, Share, touchpad click | Writable `/dev/uinput` |
 | Null | All | Every built-in profile | Simulated state and optional data | None |
@@ -126,7 +135,7 @@ integration and the BSP-D8 ABXY incident; see
 
 | Profile | Enumeration | HID / DirectInput | Native layout | XInput | Game / Steam |
 |---|---:|---:|---|---:|---|
-| `dualsense` (PS5) | `054C:0CE6` | 64-byte HID; DirectInput sees "DualSense Wireless Controller" | **No**: DS4 offsets for triggers/buttons/IMU/touch/battery; no BT `0x31` | ❌ (not applicable) | **Not validated** |
+| `dualsense` (PS5) | `054C:0CE6` | 64-byte HID report, 275-byte layout-compatible descriptor; DirectInput sees the virtual gamepad | **No**: DS4 offsets for triggers/buttons/IMU/touch/battery; no BT `0x31` | ❌ (not applicable) | libScePad PASS with the Apollo virtual pad; WGI raw controller PASS with the scoped mapping |
 | `xbox_one` | `045E:02E0` | **XUSB companion**; HID 17-byte diagnostic | XUSB/XInput (not GIP) | ✅ XUSB slot 0 | A/B resolved (BSP-D8 Switch layout); game/Steam pending |
 | `xbox_series` | `045E:0B12` | **XUSB companion**; HID 17-byte diagnostic | XUSB/XInput (not GIP) | ✅ XUSB slot 0 | Game/Steam pending |
 | `xbox_elite` | `045E:0B00` | **XUSB companion**; paddles not GIP | XUSB/XInput (not GIP) | ✅ XUSB slot 0 | Paddles not exposed over XUSB |

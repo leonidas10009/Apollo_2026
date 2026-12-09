@@ -106,7 +106,9 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/client_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/devnode_cleanup_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/driver_version_win32.cpp"
+            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/wgi_compat_win32.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/client/xusb360_win32.cpp"
+            "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/compat.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/descriptors.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/identity.cpp"
             "${APOLLO_INPUT_APOLLO_HID_DIR}/src/core/profile.cpp"
@@ -116,7 +118,7 @@ if(WIN32 AND APOLLO_INPUT_WITH_APOLLO_HID)
         target_include_directories(apollo-input PRIVATE
             "${APOLLO_INPUT_APOLLO_HID_DIR}/include")
         target_compile_definitions(apollo-input PRIVATE APOLLO_INPUT_WITH_APOLLO_HID=1)
-        target_link_libraries(apollo-input PRIVATE setupapi cfgmgr32 advapi32)
+        target_link_libraries(apollo-input PRIVATE setupapi cfgmgr32 advapi32 hid)
         set(_apollo_input_apollo_hid_ready TRUE)
         message(STATUS "apollo-input: Apollo HID backend enabled from ${APOLLO_INPUT_APOLLO_HID_DIR}")
         install(FILES "${APOLLO_INPUT_APOLLO_HID_DIR}/LICENSE"

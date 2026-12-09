@@ -6,6 +6,11 @@ if(APPLE AND NOT SUNSHINE_BUILD_HOMEBREW)
 else()
     add_executable(sunshine ${SUNSHINE_TARGET_FILES})
 endif()
+if(WIN32 AND APOLLO_INPUT_APOLLO_HID_DIR)
+    # The update checker reads the installed Apollo HID PnP version through
+    # the vendored client API; keep that private include path on the host target.
+    target_include_directories(sunshine PRIVATE "${APOLLO_INPUT_APOLLO_HID_DIR}/include")
+endif()
 foreach(dep ${SUNSHINE_TARGET_DEPENDENCIES})
     add_dependencies(sunshine ${dep})  # compile these before sunshine
 endforeach()

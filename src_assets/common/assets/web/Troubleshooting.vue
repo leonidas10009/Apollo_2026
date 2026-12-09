@@ -138,7 +138,7 @@
             </div>
             <button class="btn btn-outline-secondary driver-refresh-button"
                     type="button"
-                    @click="refreshDriverInformation">
+                    @click="refreshDriverInformation(true)">
               <refresh-cw :size="17" :class="{ 'driver-release-spinning': driverReleaseLoading }"></refresh-cw>
               {{ $t('troubleshooting.driver_refresh') }}
             </button>
@@ -221,6 +221,43 @@
                   <td class="driver-download-column">
                     <a class="btn btn-outline-primary driver-download-button"
                        href="https://github.com/nefarius/ViGEmBus/releases/latest"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                      <download :size="17"></download>
+                      {{ $t('troubleshooting.driver_download') }}
+                    </a>
+                  </td>
+                </tr>
+                <tr v-if="platform === 'windows'">
+                  <th scope="row">Apollo HID</th>
+                  <td>{{ apollohid.installed ? apollohid.version : $t('troubleshooting.driver_release_not_installed') }}</td>
+                  <td>
+                    <div class="driver-release-state"
+                         :class="driverReleaseStateClass(apollohid, apollohidRelease)"
+                         :title="driverReleaseStatusText(apollohid, apollohidRelease)"
+                         aria-live="polite">
+                      <refresh-cw v-if="apollohidRelease.loading" :size="17" class="driver-release-spinning"></refresh-cw>
+                      <check-circle v-else-if="driverReleaseState(apollohid, apollohidRelease) === 'current'" :size="17"></check-circle>
+                      <alert-triangle v-else-if="driverReleaseState(apollohid, apollohidRelease) === 'outdated'" :size="17"></alert-triangle>
+                      <alert-circle v-else :size="17"></alert-circle>
+                      <span>{{ driverLatestVersion(apollohidRelease) }}</span>
+                    </div>
+                    <small class="driver-release-detail">{{ driverReleaseStatusText(apollohid, apollohidRelease) }}</small>
+                    <small v-if="apollohidRelease.prerelease" class="driver-release-detail">{{ $t('troubleshooting.driver_prerelease_notice') }}</small>
+                  </td>
+                  <td>{{ apollohid.supported_versions }}</td>
+                  <td>
+                    <span class="status-icon driver-status-icon" :class="driverStatusClass(apollohid)"
+                          :title="driverStatusText(apollohid)">
+                      <alert-circle v-if="!apollohid.installed" :size="20" aria-hidden="true"></alert-circle>
+                      <check-circle v-else-if="apollohid.version_compatible" :size="20" aria-hidden="true"></check-circle>
+                      <x-circle v-else :size="20" aria-hidden="true"></x-circle>
+                      <span class="visually-hidden">{{ driverStatusText(apollohid) }}</span>
+                    </span>
+                  </td>
+                  <td class="driver-download-column">
+                    <a class="btn btn-outline-primary driver-download-button"
+                       :href="apollohidRelease.url"
                        target="_blank"
                        rel="noopener noreferrer">
                       <download :size="17"></download>
@@ -615,6 +652,19 @@
             minimum_version: '',
             supported_versions: '',
           },
+          apollohid: {
+            installed: false,
+            version: '',
+            version_compatible: false,
+            minimum_version: '0.1.0.6',
+            supported_versions: '0.1.0.6+',
+          },
+          apollohidRelease: {
+            loading: false,
+            version: '',
+            url: 'https://github.com/leonidas10009/Apollo_2026/releases/latest',
+            error: false,
+          },
           virtualhidLicense: {
             operation_ok: false,
             service_available: false,
@@ -808,7 +858,7 @@
         },
 
         driverReleaseLoading() {
-          return this.showVirtualhid && this.virtualhidRelease.loading;
+          return (this.showVirtualhid && this.virtualhidRelease.loading) || this.apollohidRelease.loading;
         }
       },
       created() {
@@ -1041,9 +1091,50 @@
         /**
          * @brief Refresh the installed backend details and latest stable Virtual HID Broker release.
          */
-        refreshDriverInformation() {
-          this.refreshVirtualInputStatus();
+        refreshDriverInformation(forceCheck = false) {
           this.refreshDriverReleases();
+          if (forceCheck && this.platform === 'windows') {
+            this.apollohidRelease.loading = true;
+            apiFetch('./api/updates/check', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({}),
+            })
+              .then(async (response) => {
+                const status = await response.json();
+                if (!response.ok) {
+                  throw new Error(status.error || 'Unable to check Apollo HID driver updates');
+                }
+                this.applyApolloHidRelease(status.apollo_hid);
+                this.refreshVirtualInputStatus();
+              })
+              .catch((error) => {
+                console.error('Failed to check Apollo HID driver releases:', error);
+                this.apollohidRelease.error = true;
+              })
+              .finally(() => {
+                this.apollohidRelease.loading = false;
+              });
+          } else {
+            this.refreshVirtualInputStatus();
+          }
+        },
+        applyApolloHidRelease(status = {}) {
+          const installedVersion = status.installed_version || '';
+          this.apollohid = {
+            installed: status.installed === true,
+            version: installedVersion,
+            version_compatible: status.installed === true && this.compareDriverVersions(installedVersion, '0.1.0.6') >= 0,
+            minimum_version: '0.1.0.6',
+            supported_versions: '0.1.0.6+',
+          };
+          this.apollohidRelease = {
+            loading: this.apollohidRelease.loading,
+            version: status.latest_version || '',
+            prerelease: status.prerelease === true,
+            url: status.download_url || status.release_url || 'https://github.com/leonidas10009/Apollo_2026/releases/latest',
+            error: !status.available || !!status.error,
+          };
         },
         /**
          * @brief Refresh the latest stable release metadata for Virtual HID Broker.
@@ -1123,6 +1214,7 @@
                 minimum_version: vigembus.minimum_version || '',
                 supported_versions: vigembus.supported_versions || '',
               };
+              this.applyApolloHidRelease(r.apollohid || {});
             })
             .catch((err) => {
               console.error("Failed to fetch virtual input driver status:", err);

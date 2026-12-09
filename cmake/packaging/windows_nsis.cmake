@@ -31,14 +31,6 @@ SET(CPACK_NSIS_EXTRA_INSTALL_COMMANDS
         MessageBox MB_ICONEXCLAMATION|MB_OK \
           'The SudoVDA driver package is missing from this installer. Virtual Display will not be available.'
         sudovda_done:
-        IfFileExists \\\"$INSTDIR\\\\drivers\\\\apollohid\\\\install.bat\\\" 0 apollohid_done
-        nsExec::ExecToLog '\\\"$INSTDIR\\\\drivers\\\\apollohid\\\\install.bat\\\" ${APOLLOHID_INSTALL_ARGS}'
-        Pop $0
-        StrCmp $0 \\\"0\\\" apollohid_done
-        IfSilent apollohid_done
-        MessageBox MB_ICONEXCLAMATION|MB_OK \
-          'Apollo HID driver installation failed. The apollohid gamepad backend will not work until this is fixed.'
-        apollohid_done:
         IfSilent +3 0
         nsExec::ExecToLog \
           'powershell -ExecutionPolicy Bypass \
@@ -64,12 +56,6 @@ set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS
             /SD IDNO IDNO NoSudoVDA
             nsExec::ExecToLog '\\\"$INSTDIR\\\\drivers\\\\sudovda\\\\uninstall.bat\\\"'; skipped if no
         NoSudoVDA:
-        IfFileExists \\\"$INSTDIR\\\\drivers\\\\apollohid\\\\uninstall.bat\\\" 0 NoApolloHID
-        MessageBox MB_YESNO|MB_ICONQUESTION \
-            'Do you want to remove the Apollo HID virtual gamepad driver?' \
-            /SD IDNO IDNO NoApolloHID
-            nsExec::ExecToLog '\\\"$INSTDIR\\\\drivers\\\\apollohid\\\\uninstall.bat\\\"'
-        NoApolloHID:
         MessageBox MB_YESNO|MB_ICONQUESTION \
           'Do you want to remove $INSTDIR (this includes the configuration, cover images, and settings)?' \
           /SD IDNO IDNO no_delete

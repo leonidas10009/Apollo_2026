@@ -17,10 +17,9 @@ This copy is signed with a local development certificate. `install.bat` will
 install.bat --allow-dev-cert
 ```
 
-The Apollo NSIS component passes that flag only when the installer is built with
-`-DAPOLLO_HID_BUNDLE_ALLOW_DEV_CERT=ON`. The default is `OFF`, so a normal
-release installer cannot silently add a development root CA. For public
-distribution, replace this package with an OV/SignPath-signed one and remove
+The Apollo host installer does not install this driver. The standalone driver
+ZIP keeps this explicit opt-in and its install/uninstall scripts. For public
+distribution, replace this package with a publicly trusted signed one and remove
 `apollohid-dev.cer`; `install.bat` then installs it without importing a local
 certificate.
 
@@ -28,11 +27,11 @@ certificate.
 
 | File | Version | SHA-256 |
 |---|---|---|
-| `apollohid.inf` | 0.1.5.9 (INF `DriverVer` 2026-12-07) | `BEA43B99CC03FFA64ADDFE1BCA6B274579DF6373BA599D71654105BC548B8E56` |
-| `apollohid_umdf.dll` | 0.1.5.9 | `01BFA932B906D26EA07BCE554BCCCEA88DBE55AE99CC1FF7591EDDC9EDBF1A68` |
-| `apollo_xusb360.dll` | 0.1.5.9 | `DBA7672D91951236329DFDA9546C64E06E5FF797D2192F5D7C9A58505F70337A` |
-| `apollohid.cat` | 0.1.5.9 | `5A2C7DD755E6A9C64B13CE515064B2E5C256A14BF99DAA7B37A86A375FC479C6` |
-| `apollohid-dev.cer` | local development | `FF952259AC72888FCA2A5E7D61D60560D7A90A96CDFD73C6B630A9BD13D0B01B` |
+| `apollohid.inf` | 0.1.6.0 (INF `DriverVer` 2026-12-08) | `0443F5301E1F50DD138590D51FFBC4B318DB97CDA34C4B425437B33FC2075B1D` |
+| `apollohid_umdf.dll` | 0.1.6.0 | `5924E12C4D883CB311D2442C23AABBBB0B0A79A59611F4502701379D0A7DD24A` |
+| `apollo_xusb360.dll` | 0.1.6.0 | `F899BC35D5DFE195A8F4B0CFA6B667A9334ACDD49DE99D83B1EF93F726B860C5` |
+| `apollohid.cat` | 0.1.6.0 | `AAEBB54F2DF86ECE5DB97502E7A77FF8B213B030B985A3CB6EA573D88821BAAF` |
+| `apollohid-dev.cer` | local development | `24087B4AF303B4A5388F657084EB07F5B0FC121DBC89B72E8E1940A14CBE0452` |
 | `nefconc.exe` | 1.21.1 | `6AAE68269FC7BF3C2EC7B932B7D36248200E1F421513D6770E5F85DEBC89588A` |
 
 `SHA256SUMS.txt` contains the same hashes for automated verification.
@@ -47,8 +46,8 @@ HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)"
 The XUSB companion intentionally keeps `WD` (Everyone) access so `xinput1_4`
 can open it from the game process. See `apollo HID/docs/SECURITY.md`.
 
-The local certificate is `CN=Apollo HID Local Development`, SHA-1 thumbprint
-`F04411A190DD962C25276DADC7A780AE6E816EA2`, valid 2026-12-07 to 2029-12-07.
+The local certificate is `CN=Apollo HID Development`, SHA-1 thumbprint
+`6ADB33104748AF91DB85BCB6D28BD502C3918143`, valid 2026-12-08 to 2029-11-21.
 `nefconc.exe` is the official
 [nefarius/nefcon](https://github.com/nefarius/nefcon/releases/tag/v1.21.1)
 `x64/nefconc.exe`, the same binary already bundled with SudoVDA.

@@ -30,6 +30,13 @@ extern "C" {
 /// Hardware ID matched by the XUSB section of apollohid.inf.
 #define APOLLO_XUSB360_HARDWARE_ID L"ROOT\\APOLLO_XUSB360"
 
+/// Upper filter that admits a System-class XUSB companion to WGI's XUSB
+/// dispatch. The filter never actually attaches to the System-class node; the
+/// string is the documented Windows.Gaming.Input gate (same technique as
+/// HIDMaestro). The INF writes it, and the client reapplies it per instance.
+#define APOLLO_XUSB_WGI_FILTER L"xinputhid"
+
+
 /// Device interface registered by the companion (same GUID as xusb22.sys).
 #define APOLLO_XUSB360_INTERFACE_GUID \
   {0xEC87F1E3, 0xC13B, 0x4100, {0xB5, 0xF7, 0x8B, 0x84, 0xD5, 0x42, 0x60, 0xCB}}

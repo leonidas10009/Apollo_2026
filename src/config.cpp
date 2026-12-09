@@ -893,6 +893,8 @@ namespace config {
 
     "auto",  // Default gamepad profile.
     {},  // Windows requests a backend choice; macOS defaults to Virtual HID Broker.
+    "apollo",  // gamepad_backend: use the existing Apollo HID/VHF path by default.
+    "auto",  // gamepad_identity: choose the identity profile from the controller family.
     true,  // back as touchpad click enabled for PlayStation-style gamepads
     true,  // client gamepads with motion events use PlayStation-style emulation
     true,  // client gamepads with touchpads use PlayStation-style emulation
@@ -2019,6 +2021,8 @@ namespace config {
                                                                         GAMEPAD_DRIVER_NONE,
                                                                       });
     string_restricted_f(vars, "gamepad"s, input.gamepad, get_supported_gamepad_options());
+    string_restricted_f(vars, "gamepad_backend"s, input.gamepad_backend, {"auto"sv, "apollo"sv, "usbip"sv});
+    string_f(vars, "gamepad_identity"s, input.gamepad_identity);
 #ifdef _WIN32
     if (input.gamepad_driver == GAMEPAD_DRIVER_VIGEMBUS && input.gamepad != "auto"sv && input.gamepad != "x360"sv && input.gamepad != "ds4"sv) {
       BOOST_LOG(warning) << "Gamepad type '"sv << input.gamepad << "' is not supported by ViGEmBus; using automatic selection"sv;

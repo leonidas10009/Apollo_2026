@@ -1,10 +1,67 @@
 # Incident: composite Xbox pad is detected but RetroBat does not respond
 
-**Date:** 2026-12-08 (16:15 local)
-**Status:** **OPEN** — the composite device and the HID/XInput interfaces work; the
-virtual pad currently receives only **neutral** state, so RetroBat/ES detects it
-but cannot be controlled. The ES input mapping was also fixed; live validation is
-blocked on confirming whether the client sends controller input.
+**Date:** 2026-12-08 (16:15 local; updated 17:55)
+**Status:** **OPEN (host 1.0.10-dirty)** — the composite HID and XUSB paths now
+deliver input at the device/Windows API level, and a synthetic composite pad
+controls EmulationStation. The **live client pad** is still detected by ES
+(connect/disconnect toast) but button/stick input is not processed. The last
+1.0.10 validation was interrupted by a client disconnect before the button test.
+
+> **Update 2026-12-08 17:55 — dead HID `ReadFile` queue found and fixed.**
+>
+> The original "neutral state" conclusion was incomplete: `XInputGetState`
+> showed live input while the HID sibling was not delivering reports to SDL.
+> The HID sibling and the XUSB companion shared the **same ContainerID**. With
+> that grouping, the `xinputhid` upper filter on the XUSB node drains the HID
+> input queue: `HidD_GetInputReport` returns the latest cached report, but
+> `ReadFile` (used by SDL2/HIDAPI, DirectInput and joy.cpl) completes **zero**
+> reads. Evidence on the composite: `apollo-hid-read 45e:0b12 --readfile`
+> reported `completions=0 timeouts=16`, while the same tool in
+> `HidD_GetInputReport` mode returned a report.
+>
+> Host releases built during this investigation:
+>
+> | Version | Change | ReadFile result |
+> |---|---|---|
+> | 1.0.7-dirty | HID + XUSB composite under one ContainerID | **0 reports / timeouts** |
+> | 1.0.8-dirty | HID and XUSB get **separate ContainerIDs** | **live 17-byte reports** |
+> | 1.0.9-dirty | Recreate the pad 25 s after launching RetroBat (hotplug for ES) | double recreation race, final HID node dead |
+> | 1.0.10-dirty | Serialize the recreation (`recreating_gamepads`) and drop client packets during it | one `Recreating virtual gamepad [0]`; ReadFile alive |
+>
+> A **synthetic composite** created while ES was running (`apollo-input-controller-tester
+> selftest --profile xbox_series --backend apollo_hid`) was detected by ES and
+> moved the UI (3D SEN / 2048), proving the 1.0.8+ HID profile and ES mapping are
+> valid. The DS4 tester pad also worked.
+>
+> **Current blocker:** the live client pad is created by the service before
+> RetroBat/ES starts. ES opens it during startup but does not attach a reader;
+> recreating it later should hotplug it, but the 1.0.10 run disconnected at
+> 17:52:41 before the button test. The next validation must reconnect with
+> 1.0.10, wait for the single recreation toast (~25 s), then press buttons. If ES
+> still ignores it, the remaining hypotheses are (a) ES reuses the old SDL
+> joystick instance because the recreated pad keeps the same serial/GUID, and
+> (b) ES's own `es_input.cfg` mapping is not applied to the recreated instance.
+> The next code option is to rotate the HID serial on recreation (new PnP
+> instance) while keeping VID/PID, or to force an ES restart after the pad is
+> recreated.
+>
+> Artifacts: live host `1.0.10-dirty`, SHA-256
+> `B2D4FFCFE3FA86231CCD2FA89827BA767AE474849D4C83133F9FAE51EAB6F9E0`,
+> 238,901,568 B. Backups: 1.0.9 in
+> `deploy-backups\manual-2026-12-08-1.0.10-serialized`, 1.0.8 in
+> `manual-2026-12-08-1.0.9-hotplug`, 1.0.7 in
+> `manual-2026-12-08-1.0.8-container`.
+>
+> Code changes: `libs/apollo-input/src/backends/windows/apollo_hid_backend.cpp`
+> no longer passes the HID serial's container to `Xusb360Pad::create()`;
+> `src/input.cpp` stores `gamepad.arrival`, implements
+> `recreate_gamepads()`/`schedule_gamepad_recreation()` and the
+> `recreating_gamepads` guard; `src/process.cpp` schedules the recreation for
+> the `retrobat` app; `src/input.h` exposes the new API. Host version is
+> 1.0.10-dirty; `ctest` passes (`test_sunshine` 100%).
+>
+> Driver-side integration note:
+> [INCIDENT-HID-XUSB-CONTAINER-2026-12-08.md](../../../apollo%20HID/docs/INCIDENT-HID-XUSB-CONTAINER-2026-12-08.md).
 
 ## Symptom
 
@@ -65,6 +122,11 @@ Build verification for 1.0.7:
 
 ## What fails
 
+> **Superseded by the 17:55 update above.** The 15:xx neutral-state observation
+> was caused by the HID `ReadFile` starvation, not by missing client input.
+> `XInputGetState` was later confirmed to track the client while the HID sibling
+> remained silent. The historical evidence below is kept for context.
+
 - **The virtual pad state stays neutral.** A 30 s XInput monitor while the user
   was asked to press buttons showed:
   - `slot 0 packet 57 → 74`
@@ -119,35 +181,35 @@ needed to tell whether the client sends any non-neutral state at all.
 5. **HID report encoding** is unlikely to be the current blocker because XInput
    and HID consume the same state; the XUSB path is also neutral.
 
-## Next steps
+## Next steps (current blocker)
 
-1. **Confirm the client controller.** On the Artemis client, verify the
-   controller is connected/paired to the client (not the host), that it works in
-   the Artemis/Moonlight overlay, and test a second physical controller.
-2. **Repeat the XInput capture** with a longer window and explicit prompts:
-   press A/B/X/Y, move both sticks, press both triggers. If the state is still
-   neutral, the problem is upstream of the virtual device.
-3. **Add temporary input logging** (next build):
-   - `src/input.cpp` in the gamepad packet handler: log
-     `controllerNumber`, `activeGamepadMask`, `buttonFlags`, `leftStickX/Y`,
-     `rightStickX/Y`, `leftTrigger`, `rightTrigger` (rate-limited).
-   - `src/platform/windows/input.cpp` in `gamepad_update()`: log the converted
-     `apollo::input::GamepadState` before `device->update(state)`.
-   - Rebuild, deploy, reproduce, and read the log (the live log is ACL-protected;
-     copy it with an elevated script).
-4. **A/B the profile.** Temporarily set `retrobat.gamepad = ds4` (backup
-   `apps.json`), restart the service, and test whether the DS4 HID pad responds
-   to the same client input. DS4 neutral → client/host pipeline; DS4 works →
-   Xbox-specific path.
-5. **Inspect ES with the pad connected.** Open ES Controller Settings and check
-   whether the pad is listed. If listed, map one button manually and confirm the
-   virtual GUID entry is used; this separates detection from input.
-6. **Capture the live host log.** Copy
-   `_update\Release\config\sunshine.log` with elevation and grep for
-   `Apollo HID`, `could not create`, and any new input/error lines.
-7. **If the client is the cause**, test another client (phone/TV) or connect a
-   USB controller to the client; rule out the Artemis gamepad announcement and
-   input forwarding paths.
+1. **Validate 1.0.10 with the live client.** Reconnect the tablet, open
+   RetroBat, wait for the single `Recreating virtual gamepad [0]` event (~25 s
+   after the app launch) and the one connect/disconnect toast, then press
+   buttons/sticks. Confirm:
+   - `apollo-hid-read 45e:0b12 --readfile` returns changing 17-byte reports
+     while pressing (the 17:52:32 run already returned a neutral report and
+     `completions=2`, so the channel is alive).
+   - ES moves the selection. If it does, close the incident.
+2. **If ES still ignores the recreated live pad**, test whether it is reusing
+   the old joystick instance:
+   - Rotate the Apollo HID serial on recreation (keep VID/PID) so Windows and
+     SDL see a genuinely new PnP device. The synthetic tester pad works with a
+     different serial; the live pad keeps `pad/xbox_series/0`.
+   - As a diagnostic, restart EmulationStation after the recreation and check
+     whether the same pad then responds. If a fresh ES works, the problem is
+     ES's hotplug/instance reuse, not the HID channel.
+3. **Inspect ES Controller Settings** with the final pad present: verify the
+   pad is listed and that the `es_input.cfg` entry with GUID
+   `0300115b5e040000120b000000056800` is applied. Mapping exists
+   (`es_input.cfg.bak-2026-12-08-apollo-composite` backup), but ES may not
+   reapply it to a hotplugged device.
+4. **Keep the host log evidence.** The live `sunshine.log` is ACL-protected; use
+   the elevated copy script and grep for `CLIENT CONNECTED`, `Apollo HID gamepad`,
+   `Recreating virtual gamepad`, `stale devnode cleanup` and `Failed to recreate`.
+5. **Do not re-add the shared ContainerID.** The 1.0.8 split is the fix for the
+   dead `ReadFile` queue. If a future release needs device grouping, remove the
+   `xinputhid` upper filter or verify that it does not drain the HID sibling.
 
 ## Applied changes / work state
 

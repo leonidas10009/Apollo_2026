@@ -1,4 +1,4 @@
-client=0.7.5
-driver=0.1.5.9
+client=0.8.0
+driver=0.1.6.0
 protocol=3
 source=https://github.com/leonidas10009/apollo-HID

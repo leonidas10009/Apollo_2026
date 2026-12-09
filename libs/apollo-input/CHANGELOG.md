@@ -3,12 +3,22 @@
 ## 0.4.2 — 2026-12-08
 
 - Xbox 360/One/Series/Elite virtual pads now expose a **HID sibling plus the
-  XUSB/XInput companion under one container GUID**. This mirrors a physical
-  Xbox controller: RetroBat/EmulationStation/SDL/DirectInput see the HID
-  collection, while XInput games and emulators see the XUSB interface. The host
-  submits the same state to both and deduplicates feedback.
-- `Xusb360Pad::create()` accepts an optional container GUID so the XUSB
-  software device can share the HID child's container.
+  XUSB/XInput companion**. This mirrors a physical Xbox controller:
+  RetroBat/EmulationStation/SDL/DirectInput see the HID collection, while XInput
+  games and emulators see the XUSB interface. The host submits the same state to
+  both and deduplicates feedback.
+- **The HID and XUSB siblings must use different ContainerIDs.** The initial
+  0.4.2 build put both under the HID serial's container. With that grouping the
+  `xinputhid` upper filter on the XUSB node drains the HID input queue:
+  `HidD_GetInputReport` returns the latest report, but `ReadFile` (SDL2/HIDAPI,
+  DirectInput, joy.cpl) completes zero reads and the frontend detects the pad
+  without receiving input. `ApolloHidBackend` now passes `nullptr` to
+  `Xusb360Pad::create()`, so the XUSB companion uses its per-index container and
+  the HID sibling keeps the serial-derived one. Verified with
+  `apollo-hid-read --readfile` returning live reports.
+- `Xusb360Pad::create()` keeps the optional container override for callers that
+  explicitly need a specific XUSB container; the Apollo host does not share the
+  HID container anymore.
 
 ## Unreleased
 

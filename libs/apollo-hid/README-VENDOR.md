@@ -4,8 +4,8 @@ This directory is a **pinned, vendored copy** of the Apollo HID client and
 portable core used by the Apollo host build.
 
 - Upstream: `https://github.com/leonidas10009/apollo-HID` (private)
-- Client/core version: **0.7.5**
-- Driver package expected by the host: **0.1.5.9**
+- Client/core version: **0.8.0**
+- Driver package expected by the host: **0.1.6.0**
 - License: MIT (see `LICENSE`); third-party notices in `THIRD_PARTY.md`.
 
 ## Why it is vendored

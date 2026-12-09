@@ -140,7 +140,7 @@ explicit profile.
 
 | Backend | Platform | Profiles | IMU | Touchpad | Feedback | Notes |
 |---|---|---|---|---|---|---|
-| Apollo HID | Windows | All built-in profiles; Switch/Steam use compatibility HID descriptors; Xbox uses native XUSB/XInput | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires Apollo HID driver 0.1.0.6+ (protocol 2); 0.1.5.9 packaged. Xbox 360/One/Series/Elite use the XUSB companion |
+| Apollo HID | Windows | All built-in profiles; Switch/Steam use compatibility HID descriptors; Xbox uses native XUSB/XInput | DS4 native; DS5 native | DS4 native; DS5 native | DS4/DS5 rumble (including stops), lightbar, player LEDs and raw adaptive-trigger blocks; Xbox rumble | Requires separately downloaded Apollo HID driver 0.1.6.0 (protocol 3). Xbox 360/One/Series/Elite use the XUSB companion |
 | ViGEmBus | Windows | Xbox 360, DualShock 4; others via `create_compatible()` | DS4 | DS4 | Rumble, DS4 lightbar | Requires the ViGEmBus driver |
 | uinput | Linux | All built-in profiles | No | No | Not implemented | Requires `/dev/uinput` access |
 | null | All | All | No | No | No | Does nothing; useful for tests |
@@ -201,10 +201,14 @@ can override it with `APOLLO_INPUT_APOLLO_HID_DIR`, and release builds set
 `APOLLO_INPUT_REQUIRE_APOLLO_HID=ON` so a missing backend fails configure
 instead of being silently disabled. When enabled, the backend compiles the
 client/core sources into `libapollo-input`, so the library archive needs no
-separate Apollo HID client library. The Windows installer bundles the 0.1.5.9
-UMDF2 driver package as the optional **Apollo HID Gamepad** component, disabled
-by default; the development-signed package requires `--allow-dev-cert`. The
-package can also be installed separately.
+separate Apollo HID client library. The Apollo host installer does not bundle
+the kernel driver. Release packaging creates a separate
+`Apollo-HID-Driver-win64.zip` asset; the package version and file hashes are
+checked when that asset is created. The driver keeps its own install/uninstall
+scripts, and a development-signed package requires the explicit
+`--allow-dev-cert` option. Apollo can start without the driver, while the
+`apollohid` gamepad backend requires it. See
+[Windows driver installation](windows-drivers.md).
 
 The host maps Moonlight buttons, axes, triggers, touchpad and motion events to
 ApolloInput devices and routes rumble/LED feedback back to the client. Battery

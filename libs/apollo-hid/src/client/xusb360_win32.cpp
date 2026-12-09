@@ -372,6 +372,262 @@ namespace apollo::hid {
     }
 
     /**
+     * @brief Open one PnP instance for property access.
+     *
+     * @param full_instance Full instance ID.
+     * @param set Receives the device information set.
+     * @param info Receives the device information element.
+     * @return True on success.
+     */
+    bool open_instance(const std::wstring &full_instance,
+                       HDEVINFO *set,
+                       SP_DEVINFO_DATA *info) {
+      if (set == nullptr || info == nullptr) {
+        return false;
+      }
+      *set = SetupDiGetClassDevsW(nullptr, nullptr, nullptr, DIGCF_ALLCLASSES);
+      if (*set == INVALID_HANDLE_VALUE) {
+        return false;
+      }
+      info->cbSize = sizeof(*info);
+      if (!SetupDiOpenDeviceInfoW(*set, full_instance.c_str(), nullptr, 0, info)) {
+        SetupDiDestroyDeviceInfoList(*set);
+        *set = INVALID_HANDLE_VALUE;
+        return false;
+      }
+      return true;
+    }
+
+    /**
+     * @brief Read a REG_MULTI_SZ device property as a double-null-terminated
+     *        buffer.
+     *
+     * @param set Device information set.
+     * @param info Device information element.
+     * @param property Property identifier (for example SPDRP_UPPERFILTERS).
+     * @param values Receives the string list.
+     * @return True when the property exists and is readable.
+     */
+    bool read_multi_sz(HDEVINFO set,
+                       SP_DEVINFO_DATA &info,
+                       DWORD property,
+                       std::vector<wchar_t> *values) {
+      if (values == nullptr) {
+        return false;
+      }
+      DWORD type = 0;
+      DWORD required = 0;
+      SetupDiGetDeviceRegistryPropertyW(set, &info, property, &type, nullptr, 0, &required);
+      if (required < sizeof(wchar_t)) {
+        return false;
+      }
+      values->assign(required / sizeof(wchar_t) + 2, L'\0');
+      if (!SetupDiGetDeviceRegistryPropertyW(
+            set,
+            &info,
+            property,
+            &type,
+            reinterpret_cast<PBYTE>(values->data()),
+            static_cast<DWORD>(values->size() * sizeof(wchar_t)),
+            &required)) {
+        return false;
+      }
+      values->resize(required / sizeof(wchar_t));
+      while (!values->empty() && values->back() == L'\0') {
+        values->pop_back();
+      }
+      values->push_back(L'\0');
+      values->push_back(L'\0');
+      return true;
+    }
+
+    /**
+     * @brief Check whether a multi-string contains one value.
+     *
+     * @param values Double-null-terminated string list.
+     * @param wanted Value to find.
+     * @return True when present.
+     */
+    bool multi_sz_contains(const std::vector<wchar_t> &values, std::wstring_view wanted) {
+      const wchar_t *text = values.data();
+      const wchar_t *end = text + values.size();
+      while (text < end && *text != L'\0') {
+        const std::wstring_view value(text);
+        if (value == wanted) {
+          return true;
+        }
+        text += value.size() + 1;
+      }
+      return false;
+    }
+
+    /**
+     * @brief Check the live XUSB instance for the WGI upper filter.
+     *
+     * @param full_instance Full PnP instance ID.
+     * @return True when `UpperFilters` contains `xinputhid`.
+     */
+    bool instance_has_wgi_filter(const std::wstring &full_instance) {
+      HDEVINFO set = INVALID_HANDLE_VALUE;
+      SP_DEVINFO_DATA info {};
+      if (!open_instance(full_instance, &set, &info)) {
+        return false;
+      }
+      std::vector<wchar_t> filters;
+      const auto present = read_multi_sz(set, info, SPDRP_UPPERFILTERS, &filters) &&
+                           multi_sz_contains(filters, APOLLO_XUSB_WGI_FILTER);
+      SetupDiDestroyDeviceInfoList(set);
+      return present;
+    }
+
+    /**
+     * @brief Ensure the live XUSB instance has the WGI upper filter.
+     *
+     * The INF already writes it. This per-instance repair covers an older
+     * package, a device created before the package was updated, or a PnP
+     * instance whose hardware key lost the value. The filter never attaches to
+     * the System-class companion; it is the literal string that WGI's provider
+     * gate checks.
+     *
+     * @param full_instance Full PnP instance ID.
+     * @param present Receives whether the filter is present after the call.
+     * @return True when the filter is present (already or after writing).
+     */
+    bool ensure_upper_filter(const std::wstring &full_instance, bool *present) {
+      if (present != nullptr) {
+        *present = false;
+      }
+      HDEVINFO set = INVALID_HANDLE_VALUE;
+      SP_DEVINFO_DATA info {};
+      if (!open_instance(full_instance, &set, &info)) {
+        return false;
+      }
+
+      std::vector<wchar_t> filters;
+      const bool readable = read_multi_sz(set, info, SPDRP_UPPERFILTERS, &filters);
+      if (readable && multi_sz_contains(filters, APOLLO_XUSB_WGI_FILTER)) {
+        SetupDiDestroyDeviceInfoList(set);
+        if (present != nullptr) {
+          *present = true;
+        }
+        return true;
+      }
+
+      // Append to the existing list. A missing property starts a new list.
+      std::vector<wchar_t> updated;
+      if (readable) {
+        updated = filters;
+        // Remove the double terminator so the new value can be appended.
+        while (updated.size() >= 2 && updated[updated.size() - 1] == L'\0' &&
+               updated[updated.size() - 2] == L'\0') {
+          updated.pop_back();
+        }
+      }
+      const std::wstring_view filter = APOLLO_XUSB_WGI_FILTER;
+      updated.insert(updated.end(), filter.begin(), filter.end());
+      updated.push_back(L'\0');
+      updated.push_back(L'\0');
+
+      const auto bytes = static_cast<DWORD>(updated.size() * sizeof(wchar_t));
+      const bool written = SetupDiSetDeviceRegistryPropertyW(
+        set,
+        &info,
+        SPDRP_UPPERFILTERS,
+        reinterpret_cast<const BYTE *>(updated.data()),
+        bytes) != FALSE;
+      SetupDiDestroyDeviceInfoList(set);
+      if (present != nullptr && written) {
+        *present = true;
+      }
+      return written;
+    }
+
+    /**
+     * @brief Change one devnode state through DIF_PROPERTYCHANGE.
+     *
+     * @param full_instance Full PnP instance ID.
+     * @param state DICS_ENABLE, DICS_DISABLE or DICS_PROPCHANGE.
+     * @return True when the class installer accepted the change.
+     */
+    bool set_instance_state(const std::wstring &full_instance, DWORD state) {
+      HDEVINFO set = INVALID_HANDLE_VALUE;
+      SP_DEVINFO_DATA info {};
+      if (!open_instance(full_instance, &set, &info)) {
+        return false;
+      }
+
+      SP_PROPCHANGE_PARAMS params {};
+      params.ClassInstallHeader.cbSize = sizeof(SP_CLASSINSTALL_HEADER);
+      params.ClassInstallHeader.InstallFunction = DIF_PROPERTYCHANGE;
+      params.StateChange = state;
+      params.Scope = DICS_FLAG_GLOBAL;
+      params.HwProfile = 0;
+
+      const bool ok =
+        SetupDiSetClassInstallParamsW(set,
+                                      &info,
+                                      &params.ClassInstallHeader,
+                                      sizeof(params)) != FALSE &&
+        SetupDiCallClassInstaller(DIF_PROPERTYCHANGE, set, &info) != FALSE;
+      SetupDiDestroyDeviceInfoList(set);
+      return ok;
+    }
+
+    /**
+     * @brief Wait until a devnode stops being started.
+     *
+     * @param full_instance Full PnP instance ID.
+     * @param timeout_ms Maximum wait.
+     * @return True when the node is no longer started.
+     */
+    bool wait_for_instance_stop(const std::wstring &full_instance, DWORD timeout_ms) {
+      const auto deadline = GetTickCount64() + timeout_ms;
+      for (;;) {
+        DEVINST device = 0;
+        std::wstring mutable_id = full_instance;
+        if (CM_Locate_DevNodeW(&device, mutable_id.data(), CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS) {
+          ULONG status = 0;
+          ULONG problem = 0;
+          if (CM_Get_DevNode_Status(&status, &problem, device, 0) == CR_SUCCESS &&
+              (status & DN_STARTED) == 0) {
+            return true;
+          }
+        }
+        if (GetTickCount64() >= deadline) {
+          return false;
+        }
+        Sleep(kPollIntervalMs);
+      }
+    }
+
+    /**
+     * @brief Restart one XUSB devnode to force a WGI re-arrival.
+     *
+     * WGI only evaluates the `xinputhid` gate when a device (re)arrives.
+     * A disable/enable cycle is the deterministic form; DIF_PROPERTYCHANGE is
+     * the fallback for nodes that cannot be disabled.
+     *
+     * @param full_instance Full PnP instance ID.
+     * @return True when the class installer accepted the restart sequence.
+     */
+    bool restart_instance(const std::wstring &full_instance) {
+      if (set_instance_state(full_instance, DICS_DISABLE)) {
+        (void)wait_for_instance_stop(full_instance, 2000);
+        if (set_instance_state(full_instance, DICS_ENABLE)) {
+          return true;
+        }
+      }
+
+      // Some root-enumerated devices reject DICS_DISABLE but accept a
+      // property-change restart.
+      if (set_instance_state(full_instance, DICS_PROPCHANGE)) {
+        Sleep(150);
+        return true;
+      }
+      return false;
+    }
+
+    /**
      * @brief Create or open the shared section.
      *
      * @param index XInput slot.
@@ -513,6 +769,27 @@ namespace apollo::hid {
     return container;
   }
 
+  std::uint32_t xusb360_identity_for_profile(Profile profile) noexcept {
+    switch (profile) {
+      case Profile::xbox_one:
+        return APOLLO_XUSB_IDENTITY(0x045E, 0x02E0);
+      case Profile::xbox_series:
+        return APOLLO_XUSB_IDENTITY(0x045E, 0x0B12);
+      case Profile::xbox_elite:
+        return APOLLO_XUSB_IDENTITY(0x045E, 0x0B00);
+      case Profile::xbox_360:
+      case Profile::generic:
+      case Profile::dualshock4:
+      case Profile::dualsense:
+      case Profile::dualsense_edge:
+      case Profile::switch_pro:
+      case Profile::steam_controller:
+      case Profile::steam_deck:
+        return APOLLO_XUSB_IDENTITY(0x045E, 0x028E);
+    }
+    return APOLLO_XUSB_IDENTITY(0x045E, 0x028E);
+  }
+
   std::optional<Feedback> xusb360_feedback(const APOLLO_XUSB360_OUTPUT &output) noexcept {
     if ((output.flags & 0x03U) == 0) {
       return std::nullopt;
@@ -542,6 +819,9 @@ namespace apollo::hid {
     std::uint32_t packet {};
     std::uint32_t last_output {};
     bool created {};
+    bool upper_filter_present {};
+    bool wgi_restart_attempted {};
+    bool wgi_restart_succeeded {};
   };
 
   Xusb360Pad::Xusb360Pad() noexcept = default;
@@ -563,7 +843,8 @@ namespace apollo::hid {
   std::optional<Xusb360Pad> Xusb360Pad::create(std::uint32_t index,
                                                Error *error,
                                                std::uint32_t identity,
-                                               const GUID *container_override) {
+                                               const GUID *container_override,
+                                               bool restart_for_wgi) {
     if (index >= APOLLO_XUSB360_MAX_PADS) {
       set_error(error, Error::invalid_argument);
       return std::nullopt;
@@ -706,6 +987,42 @@ namespace apollo::hid {
       return std::nullopt;
     }
 
+    // Windows.Gaming.Input only evaluates the `xinputhid` gate on a device
+    // arrival. A first arrival is ignored even when the INF already wrote the
+    // filter, so the reliable path is one transparent disable/enable cycle
+    // after the companion exists. The INF value is repaired per instance when
+    // an older package or a PnP reset lost it.
+    impl->upper_filter_present = instance_has_wgi_filter(expected);
+    if (restart_for_wgi) {
+      impl->wgi_restart_attempted = true;
+
+      bool filter_present = false;
+      if (ensure_upper_filter(expected, &filter_present)) {
+        impl->upper_filter_present = filter_present;
+      }
+
+      const bool restarted = restart_instance(expected);
+      if (restarted) {
+        impl->wgi_restart_succeeded = wait_for_instance_start(expected);
+      }
+
+      if (!impl->wgi_restart_succeeded) {
+        // A failed disable or a rejected property change can leave the node
+        // disabled. Re-enable it and verify that XInput still works; WGI
+        // eligibility stays false but the pad is not sacrificed.
+        (void)set_instance_state(expected, DICS_ENABLE);
+        if (!wait_for_instance_start(expected)) {
+          api.close(device);
+          wait_for_instance_removal(expected);
+          cleanup_failure();
+          set_error(error, Error::device_not_ready);
+          return std::nullopt;
+        }
+      }
+
+      impl->upper_filter_present = instance_has_wgi_filter(expected);
+    }
+
     impl->device = device;
     impl->created = true;
     impl->view->input.connected = 1;
@@ -722,6 +1039,14 @@ namespace apollo::hid {
 
   std::uint32_t Xusb360Pad::index() const noexcept {
     return impl_ != nullptr ? impl_->index : 0;
+  }
+
+  bool Xusb360Pad::wgi_restart_succeeded() const noexcept {
+    return impl_ != nullptr && impl_->wgi_restart_succeeded;
+  }
+
+  bool Xusb360Pad::upper_filter_present() const noexcept {
+    return impl_ != nullptr && impl_->upper_filter_present;
   }
 
   bool Xusb360Pad::submit(const GamepadState &state, Error *error) {

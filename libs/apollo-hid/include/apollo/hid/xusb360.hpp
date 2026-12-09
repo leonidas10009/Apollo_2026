@@ -20,6 +20,7 @@
 #ifdef _WIN32
 
   #include "error.hpp"
+  #include "profile.hpp"
   #include "report.hpp"
   #include "xusb360_contract.h"
 
@@ -95,6 +96,14 @@ namespace apollo::hid {
   GUID xusb360_container_id(std::uint32_t index) noexcept;
 
   /**
+   * @brief Map a profile to the XUSB VID/PID identity.
+   *
+   * @param profile Apollo profile.
+   * @return Packed XUSB identity (VID low word, PID high word).
+   */
+  std::uint32_t xusb360_identity_for_profile(Profile profile) noexcept;
+
+  /**
    * @brief Convert companion output feedback to the portable Feedback type.
    *
    * @param output Shared output block.
@@ -125,18 +134,45 @@ namespace apollo::hid {
      * @param error Optional error detail.
      * @param identity Optional XUSB identity packed with APOLLO_XUSB_IDENTITY.
      *        Zero keeps the default Xbox 360 identity 045E:028E.
+     * @param container Optional container GUID shared with a HID sibling.
+     *        Null keeps the stable per-index container.
+     * @param restart_for_wgi Restart the devnode once after it starts so
+     *        Windows.Gaming.Input re-evaluates the `xinputhid` upper-filter
+     *        gate. WGI ignores the gate on the first arrival; a re-arrival is
+     *        the documented technique that admits the companion to WGI's XUSB
+     *        dispatch. The restart is transparent to XInput and is skipped
+     *        when the caller passes false.
      * @return Pad, or std::nullopt on failure.
      */
     static std::optional<Xusb360Pad> create(std::uint32_t index,
                                             Error *error = nullptr,
                                             std::uint32_t identity = 0,
-                                            const GUID *container = nullptr);
+                                            const GUID *container = nullptr,
+                                            bool restart_for_wgi = true);
 
     /// @return True when the section and device are open.
     bool is_open() const noexcept;
 
     /// @return XInput slot index.
     std::uint32_t index() const noexcept;
+
+    /**
+     * @brief Whether the WGI re-arrival was attempted and succeeded.
+     *
+     * Diagnostics only. A false value does not mean XInput is broken; it means
+     * Windows.Gaming.Input may still skip the pad until the device is
+     * restarted or the package is reinstalled.
+     *
+     * @return True when the post-create WGI restart completed.
+     */
+    bool wgi_restart_succeeded() const noexcept;
+
+    /**
+     * @brief Whether the live XUSB instance carries the xinputhid filter.
+     *
+     * @return True when `UpperFilters` contains `xinputhid`.
+     */
+    bool upper_filter_present() const noexcept;
 
     /**
      * @brief Publish one pad state.

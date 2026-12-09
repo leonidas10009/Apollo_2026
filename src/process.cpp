@@ -319,13 +319,21 @@ namespace proc {
       display_device::revert_configuration();
     });
 
-    if (!app.gamepad.empty()) {
+    if (!app.gamepad.empty() || !app.gamepad_backend.empty() || !app.gamepad_identity.empty()) {
       _saved_input_config = std::make_shared<config::input_t>(config::input);
       if (app.gamepad == "disabled") {
         config::input.controller = false;
       } else {
-        config::input.controller = true;
-        config::input.gamepad = app.gamepad;
+        if (!app.gamepad.empty()) {
+          config::input.controller = true;
+          config::input.gamepad = app.gamepad;
+        }
+        if (!app.gamepad_backend.empty()) {
+          config::input.gamepad_backend = app.gamepad_backend;
+        }
+        if (!app.gamepad_identity.empty()) {
+          config::input.gamepad_identity = app.gamepad_identity;
+        }
       }
     }
 
@@ -594,6 +602,14 @@ namespace proc {
     }
 
     _app_launch_time = std::chrono::steady_clock::now();
+
+    // RetroBat's EmulationStation opens virtual HID pads once during startup
+    // and does not attach an input reader to pads that predate its initialization.
+    // Rebuild the Apollo HID nodes after the frontend has initialized so they
+    // arrive as hotplug events and are opened with a working reader.
+    if (_app.name == "retrobat"sv) {
+      input::schedule_gamepad_recreation(25s);
+    }
 
   #ifdef _WIN32
     auto resetHDRThread = std::thread([this, enable_hdr = launch_session->enable_hdr]{
@@ -1572,6 +1588,8 @@ namespace proc {
           ctx.allow_client_commands = app_node.value("allow-client-commands", true);
           ctx.terminate_on_pause = app_node.value("terminate-on-pause", false);
           ctx.gamepad = app_node.value("gamepad", "");
+          ctx.gamepad_backend = app_node.value("gamepad_backend", "");
+          ctx.gamepad_identity = app_node.value("gamepad_identity", "");
 
           // Calculate a unique application id.
           auto possible_ids = calculate_app_id(name, ctx.image_path, i++);

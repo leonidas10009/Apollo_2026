@@ -17,6 +17,10 @@ with minimal user interaction.
   update notifications. Pre-releases are ignored while this option is disabled.
 - The checker reads the public GitHub releases API for
   `leonidas10009/Apollo_2026`. No account or personal token is required.
+- On Windows, the same startup and 24-hour check also looks for the Apollo HID
+  driver ZIP and its release manifest. If the installed driver is older, the
+  Home dashboard links to the ZIP; driver installation remains a separate
+  manual action. See [Windows driver release and installation](windows-drivers.md).
 
 The check is read-only. Without the assisted update step below, **Descargar** opens
 the GitHub release page so you can install the package manually.

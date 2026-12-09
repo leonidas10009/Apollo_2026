@@ -201,6 +201,15 @@
         {{ updateMessage || updateStatus.error }}
       </div>
 
+      <div v-if="updateStatus?.apollo_hid?.update_available" class="alert alert-warning my-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
+        <span>{{ $t('index.apollohid_update_available', { version: updateStatus.apollo_hid.latest_version }) }}</span>
+        <small v-if="updateStatus.apollo_hid.prerelease" class="w-100">{{ $t('index.apollohid_prerelease_notice') }}</small>
+        <a class="btn btn-warning" :href="updateStatus.apollo_hid.download_url" target="_blank" rel="noopener noreferrer">
+          <download :size="18" class="icon"></download>
+          {{ $t('index.apollohid_download') }}
+        </a>
+      </div>
+
       <div v-if="loading" class="my-3">
         {{ $t('index.loading_latest') }}
       </div>

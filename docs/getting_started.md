@@ -662,7 +662,8 @@ and enter its device name in the [audio_sink](configuration.md#audio_sink) field
 
 ### Windows
 Apollo supports three virtual gamepad paths on Windows. The free **Apollo HID** backend uses the UMDF2 + VHF driver
-bundled by the installer and exposes generic, DualShock 4, DualSense/Edge, Xbox 360/One/Series/Elite (XUSB/XInput),
+downloaded separately from the [Apollo HID driver release asset](https://github.com/leonidas10009/Apollo_2026/releases/latest/download/Apollo-HID-Driver-win64.zip)
+and exposes generic, DualShock 4, DualSense/Edge, Xbox 360/One/Series/Elite (XUSB/XInput),
 Switch Pro and Steam Controller/Deck profiles. You can install the
 [Virtual HID Broker](https://github.com/LizardByte/libvirtualhid/releases/latest) separately as an optional paid upgrade.
 Its Windows package includes a broker service and user-mode driver for a Raw Input keyboard and mouse plus full virtual
@@ -677,15 +678,21 @@ gamepad support. ViGEmBus remains available as a limited alternative for Xbox 36
 
 > [!NOTE]
 > The Apollo Windows installer bundles the complete SudoVDA driver package for
-> virtual displays and the Apollo HID gamepad driver as the optional **Apollo HID
-> Gamepad** component. It does not bundle ViGEmBus or the Virtual HID Broker:
+> virtual displays. Apollo HID is a separate download and has its own install
+> and uninstall scripts; installing or removing it does not install or remove
+> Apollo. The host service starts without Apollo HID, but gamepad creation with
+> `gamepad_driver = apollohid` requires the driver. The installer does not bundle
+> ViGEmBus or the Virtual HID Broker:
 > ViGEmBus is end-of-life, and the broker is a separate licensed download.
 > The broker and its user-mode driver are distributed under the LizardByte
 > Source-Available License 1.0, which does not permit redistribution, so Apollo
 > links to the official signed package instead of bundling it.
-> The Apollo HID driver is user-mode (UMDF2) and its catalog is signed by the
-> certificate the installer trusts locally, so Windows test signing is not
-> required.
+> The driver package produced by the current source tree uses a self-signed
+> catalog and requires the documented explicit certificate opt-in. Public
+> releases should use a publicly trusted signed driver package.
+
+See [Windows driver installation](windows-drivers.md) for the standalone package,
+version/hash checks and install/uninstall steps.
 
 When Virtual HID Broker is used, Apollo requires libvirtualhid version `2026.914.1218.10` or newer.
 

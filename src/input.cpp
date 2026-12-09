@@ -10,6 +10,7 @@ extern "C" {
 
 // standard includes
 #include <algorithm>
+#include <atomic>
 #include <bitset>
 #include <chrono>
 #include <cmath>
@@ -351,6 +352,7 @@ namespace input {
     }
 
     platf::gamepad_state_t gamepad_state {};  ///< Gamepad state.
+    platf::gamepad_arrival_t arrival {};  ///< Client metadata used to recreate the virtual device.
 
     thread_pool_util::ThreadPool::task_id_t back_timeout_id {};  ///< Back timeout ID.
 
@@ -426,6 +428,7 @@ namespace input {
     std::list<std::vector<uint8_t>> input_queue;  ///< Validated input packets waiting for processing.
     std::mutex input_queue_lock;  ///< Input queue lock.
     bool input_task_scheduled {};  ///< Whether one worker task owns packet dispatch for this stream; guarded by input_queue_lock.
+    std::atomic<bool> recreating_gamepads {false};  ///< True while the retained virtual gamepads are being rebuilt.
 
     thread_pool_util::ThreadPool::task_id_t mouse_left_button_timeout {};  ///< Mouse left button timeout.
 
@@ -1516,6 +1519,7 @@ namespace input {
       return -1;
     }
 
+    gamepad.arrival = arrival;
     gamepad.id = id;
     return id;
   }
@@ -1527,6 +1531,9 @@ namespace input {
    */
   void passthrough(std::shared_ptr<input_t> &input, PSS_CONTROLLER_ARRIVAL_PACKET packet) {
     if (!config::input.controller || config::input.gamepad_driver == config::GAMEPAD_DRIVER_NONE) {
+      return;
+    }
+    if (input->recreating_gamepads.load(std::memory_order_relaxed)) {
       return;
     }
 
@@ -1683,6 +1690,9 @@ namespace input {
     if (!config::input.controller || config::input.gamepad_driver == config::GAMEPAD_DRIVER_NONE) {
       return;
     }
+    if (input->recreating_gamepads.load(std::memory_order_relaxed)) {
+      return;
+    }
 
     if (packet->controllerNumber < 0 || packet->controllerNumber >= input->gamepads.size()) {
       BOOST_LOG(warning) << "ControllerNumber out of range ["sv << packet->controllerNumber << ']';
@@ -1714,6 +1724,9 @@ namespace input {
    */
   void passthrough(std::shared_ptr<input_t> &input, PSS_CONTROLLER_MOTION_PACKET packet) {
     if (!config::input.controller || config::input.gamepad_driver == config::GAMEPAD_DRIVER_NONE) {
+      return;
+    }
+    if (input->recreating_gamepads.load(std::memory_order_relaxed)) {
       return;
     }
 
@@ -1748,6 +1761,9 @@ namespace input {
     if (!config::input.controller || config::input.gamepad_driver == config::GAMEPAD_DRIVER_NONE) {
       return;
     }
+    if (input->recreating_gamepads.load(std::memory_order_relaxed)) {
+      return;
+    }
 
     if (packet->controllerNumber < 0 || packet->controllerNumber >= input->gamepads.size()) {
       BOOST_LOG(warning) << "ControllerNumber out of range ["sv << packet->controllerNumber << ']';
@@ -1777,6 +1793,9 @@ namespace input {
    */
   void passthrough(std::shared_ptr<input_t> &input, PNV_MULTI_CONTROLLER_PACKET packet) {
     if (!config::input.controller || config::input.gamepad_driver == config::GAMEPAD_DRIVER_NONE) {
+      return;
+    }
+    if (input->recreating_gamepads.load(std::memory_order_relaxed)) {
       return;
     }
 
@@ -2597,6 +2616,91 @@ namespace input {
     dispatch_input_task([input = std::move(input)]() {
       destroy_gamepads(input);
     });
+  }
+
+  /**
+   * @brief Recreate every retained virtual gamepad with the same client metadata.
+   *
+   * Some SDL frontends only attach an input reader to virtual pads that appear
+   * after their input subsystem initialized. Destroying and recreating the
+   * devices while the application runs produces a hotplug event, so the
+   * frontend opens the new nodes and starts receiving reports. The controller
+   * profile, number and feedback queue are preserved; only the devnodes are
+   * rebuilt.
+   */
+  void recreate_gamepads() {
+    std::vector<std::shared_ptr<input_t>> inputs;
+    {
+      auto &state = retained_input_state();
+      std::lock_guard lock {state.mutex};
+      inputs.reserve(state.inputs.size());
+      for (const auto &[session_id, input] : state.inputs) {
+        static_cast<void>(session_id);
+        inputs.push_back(input);
+      }
+    }
+
+    if (inputs.empty()) {
+      return;
+    }
+
+    dispatch_input_task([inputs = std::move(inputs)]() {
+      for (const auto &input : inputs) {
+        // Drop client packets while the devnodes are being rebuilt. Allowing a
+        // packet to allocate a second pad here creates a race where the host
+        // feeds one HID node while the frontend enumerates another, leaving
+        // ReadFile with no reports.
+        input->recreating_gamepads.store(true, std::memory_order_relaxed);
+        for (int client_index = 0; client_index < input->gamepads.size(); ++client_index) {
+          auto &gamepad = input->gamepads[client_index];
+          if (gamepad.id < 0) {
+            continue;
+          }
+
+          if (gamepad.back_timeout_id) {
+            task_pool.cancel(gamepad.back_timeout_id);
+            gamepad.back_timeout_id = nullptr;
+          }
+
+          const auto arrival = gamepad.arrival;
+          const auto feedback_queue = input->feedback_queue;
+          BOOST_LOG(info) << "Recreating virtual gamepad ["sv << client_index << "] for frontend hotplug"sv;
+          ::input::free_gamepad(platf_input, gamepad.id);
+          gamepad.id = -1;
+          gamepad.gamepad_state = {};
+          gamepad.back_button_state = button_state_e::NONE;
+
+          const auto id = alloc_id(gamepadMask);
+          if (id < 0) {
+            BOOST_LOG(warning) << "Failed to allocate a slot while recreating virtual gamepad ["sv << client_index << ']';
+            continue;
+          }
+
+          if (platf::alloc_gamepad(platf_input,
+                                   {id, static_cast<std::uint8_t>(client_index)},
+                                   arrival,
+                                   feedback_queue)) {
+            free_id(gamepadMask, id);
+            BOOST_LOG(warning) << "Failed to recreate virtual gamepad ["sv << client_index << ']';
+            continue;
+          }
+
+          gamepad.id = id;
+        }
+        input->recreating_gamepads.store(false, std::memory_order_relaxed);
+      }
+    });
+  }
+
+  /**
+   * @brief Schedule a gamepad recreation after an application launch.
+   *
+   * @param delay Time to wait before rebuilding the retained virtual gamepads.
+   */
+  void schedule_gamepad_recreation(std::chrono::milliseconds delay) {
+    task_pool.pushDelayed([] {
+      recreate_gamepads();
+    }, delay);
   }
 
   /**

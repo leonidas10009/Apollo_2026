@@ -723,6 +723,16 @@ namespace apollo::hid {
       return make(std::span<const std::uint8_t>(report.data(), total_size), total_size);
     };
 
+    const auto make_zero_feature = [&make](std::uint8_t id,
+                                           std::size_t total_size) -> std::optional<EncodedReport> {
+      if (total_size == 0 || total_size > MAX_REPORT_SIZE) {
+        return std::nullopt;
+      }
+      std::array<std::uint8_t, MAX_REPORT_SIZE> report {};
+      report[0] = id;
+      return make(std::span<const std::uint8_t>(report.data(), total_size), total_size);
+    };
+
     if (profile == Profile::dualshock4) {
       switch (report_id) {
         case 0x02:
@@ -754,6 +764,48 @@ namespace apollo::hid {
           report.size = 64;
           return report;
         }
+        default:
+          break;
+      }
+
+      // The real DualSense descriptor declares many feature reports that have
+      // no meaning for a virtual USB pad. Windows.Gaming.Input enumerates the
+      // HID collection and probes some of them during device arrival; a
+      // STATUS_NOT_SUPPORTED answer makes the provider drop the controller even
+      // though the input descriptor is valid. Answer every declared feature
+      // report with a neutral, correctly sized body. Known reports above keep
+      // their calibrated/pairing/firmware payloads.
+      switch (report_id) {
+        case 0x0A:
+          return make_zero_feature(0x0A, 27);
+        case 0x21:
+          return make_zero_feature(0x21, 5);
+        case 0x80:
+          return make_zero_feature(0x80, 64);
+        case 0x81:
+          return make_zero_feature(0x81, 64);
+        case 0x82:
+          return make_zero_feature(0x82, 10);
+        case 0x83:
+          return make_zero_feature(0x83, 64);
+        case 0x84:
+          return make_zero_feature(0x84, 64);
+        case 0x85:
+          return make_zero_feature(0x85, 3);
+        case 0xA0:
+          return make_zero_feature(0xA0, 2);
+        case 0xE0:
+          return make_zero_feature(0xE0, 64);
+        case 0xF0:
+          return make_zero_feature(0xF0, 64);
+        case 0xF1:
+          return make_zero_feature(0xF1, 64);
+        case 0xF2:
+          return make_zero_feature(0xF2, 16);
+        case 0xF4:
+          return make_zero_feature(0xF4, 64);
+        case 0xF5:
+          return make_zero_feature(0xF5, 4);
         default:
           return std::nullopt;
       }

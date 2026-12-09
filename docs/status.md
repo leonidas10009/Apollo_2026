@@ -1,10 +1,58 @@
 # Apollo 2026 — current status
 
-> Last updated: **2026-12-08**.
+## Testing prerelease v1.0.10-rc.1 (2026-12-09)
+
+The host installer, portable ZIP, Apollo HID manual-install ZIP, manifest, and
+SHA-256 files were built from the current `main` worktree. The HID package is
+driver **0.1.6.0**, built with the production ACL and signed with a local
+development certificate. Apollo checks stable and testing prerelease driver
+manifests at startup and every 24 hours, then offers only a manual download.
+The prerelease is for controlled testing; the driver is not production-ready
+or generally distributed. Stable publication remains gated on a publicly
+trusted OV signature and the validation in the private driver's readiness docs.
+
+> Last updated: **2026-12-09**.
 > Release and validation state for the current host source. Historical deployment
 > checks below remain dated and are not presented as current-machine checks.
 >
-> **Current machine state (2026-12-08):** `ApolloService` is
+> **Current machine state (2026-12-08 17:55, host 1.0.10-dirty):**
+> `ApolloService` is **Running / Automatic**. The deployed host is
+> **1.0.10-dirty**, SHA-256
+> `B2D4FFCFE3FA86231CCD2FA89827BA767AE474849D4C83133F9FAE51EAB6F9E0`,
+> 238,901,568 B; `ctest` passes (`test_sunshine` 100%). It adds three changes on
+> top of 1.0.7:
+>
+> 1. **Separate HID/XUSB ContainerIDs (1.0.8).** The composite HID sibling and
+>    the XUSB companion shared the HID serial's container. The `xinputhid` upper
+>    filter on the XUSB node then drained the HID input queue:
+>    `HidD_GetInputReport` returned the latest report, but `ReadFile`
+>    (SDL2/HIDAPI, DirectInput, joy.cpl) completed **zero** reads. The XUSB now
+>    uses its per-index container and the HID keeps the serial-derived one.
+>    Verified with `apollo-hid-read 45e:0b12 --readfile` returning live 17-byte
+>    reports.
+> 2. **RetroBat hotplug recreation (1.0.9/1.0.10).** EmulationStation opens
+>    virtual HID pads once at startup and does not attach a reader to pads that
+>    predate its input subsystem. Apollo recreates the retained pads ~25 s after
+>    launching the `retrobat` app. The recreation is serialized with
+>    `input_t::recreating_gamepads` and client packets are dropped while it runs.
+>    Log verified: one `Recreating virtual gamepad [0]` and a live `ReadFile`
+>    afterwards.
+> 3. **Validation:** a synthetic composite pad created by
+>    `apollo-input-controller-tester selftest --profile xbox_series --backend
+>    apollo_hid` was detected by ES and moved the UI (3D SEN / 2048), proving the
+>    HID profile and ES mapping work. The live client pad is detected by ES but
+>    the final button test is pending; the last 1.0.10 run disconnected at
+>    17:52:41 before the button test. Open blocker and next steps:
+>    `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`.
+>
+> Backups: 1.0.9 in `deploy-backups\manual-2026-12-08-1.0.10-serialized`, 1.0.8
+> in `manual-2026-12-08-1.0.9-hotplug`, 1.0.7 in
+> `manual-2026-12-08-1.0.8-container`. Driver **0.1.5.9 is unchanged** and
+> `ROOT\SYSTEM\0001 = OK`. The integration rule (do not share a ContainerID
+> between the VHF HID and the `xinputhid`-filtered XUSB node) is documented in
+> `apollo HID/docs/INCIDENT-HID-XUSB-CONTAINER-2026-12-08.md`.
+>
+> **Previous state (1.0.7, superseded):** `ApolloService` is
 > **Running / Automatic**; ports `47984/47989/47990/48010` are listening and
 > the Web UI on 47990 returns **401** unauthenticated. The Apollo HID driver
 > **0.1.5.9** is installed (`ROOT\SYSTEM\0001 = OK`, local self-signed dev
@@ -43,12 +91,13 @@
 > does not have this problem because it exposes both a HID collection and the
 > XUSB interface. The 1.0.7 composite backend mirrors that: Xbox profiles
 > create a HID sibling with the Xbox Series descriptor (`045E:0B12`) for
-> SDL/DirectInput plus the XUSB companion for XInput, both under the same
-> container GUID. The host submits every state update to both siblings and
-> deduplicates feedback. The `retrobat` app is back to `gamepad = auto`; a
-> DS4 client still receives a native DualShock 4 HID pad.
+> SDL/DirectInput plus the XUSB companion for XInput. The initial 1.0.7 build
+> shared one container GUID; **1.0.8+ separates them** because `xinputhid`
+> drained the HID `ReadFile` queue. The host submits every state update to both
+> siblings and deduplicates feedback. The `retrobat` app is back to
+> `gamepad = auto`; a DS4 client still receives a native DualShock 4 HID pad.
 >
-> **Validation 2026-12-08 16:15:** the composite is confirmed at the
+> **Validation 2026-12-08 16:15 (historical, superseded by 1.0.10):** the composite is confirmed at the
 > device/API layer. The VHF HID and XUSB companion share container
 > `{BFDA546E-0934-53C9-82CB-0748BCDADB68}`; RetroBat's SDL2 2.32.8 enumerates
 > and **opens** the pad (`Xbox Series X Controller`, `045E:0B12`, 6 axes,
@@ -57,11 +106,10 @@
 > `0300115b5e040000120b000000056800` instead of the XInput-style
 > `030000005e040000120b000000056800`; that mapping was added to
 > `es_input.cfg` (backup `es_input.cfg.bak-2026-12-08-apollo-composite`).
-> **Open blocker:** the live XInput state stays neutral (buttons 0, axes 0)
-> while the pad exists, so ES detects it but cannot be controlled. Leading
-> hypothesis: the client controller input is not reaching Apollo (the pad is
-> created from the arrival/capabilities packet even when the client controller
-> is disconnected or not forwarded). Full evidence and next steps:
+> **Historical blocker:** the live XInput state was reported neutral while the
+> pad existed. That observation was superseded: XInput was later confirmed live,
+> and the real blocker was the dead HID `ReadFile` queue caused by the shared
+> ContainerID. Full evidence, fixes and the remaining live-pad validation:
 > `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`. WIP commits (not pushed):
 > `_update/Apollo-git` `9e83019e`, `apollo HID` `21a6bcf`.
 >
@@ -165,14 +213,22 @@ Built from commit `9ba0cb3799d62573c0fefa1d878a2c524461bfb0` with a clean tree:
 | Update package verification | 1.0.3 asset hash matches GitHub; regression tests cover standard SHA-256 order and files larger than one read buffer |
 | Local deployment (historical 2026-12-04) | 1.0.4 portable package deployed with backup; at that time `ApolloService` was RUNNING and ports `47984/47989/47990/48010` were served. Later on 2026-12-05 the service was restored (see current state), after the driver was installed |
 | Local Y-axis hotfix (historical 2026-12-04) | `fe7579c7` deployed after a controlled service restart; full CTest **968 tests / 954 pass / 14 skipped / 0 failed**. The file named as the pre-hotfix backup is **truncated** (108.774.420 B). The previous live binary was `1.0.4-dirty` SHA-256 `CE8B83E5...C312E6`; it is preserved in `deploy-backups\manual-2026-12-05` |
-| Current state (2026-12-08) | Host **1.0.7-dirty** deployed: SHA-256 `E3D8C84362B71B99A000FA72A5E16BF5E33C9AC682C52C6C1EC201FC3D1F478E`, 238.873.185 B; `ApolloService` Running/Automatic, four ports listening, `Apollo HID gamepad driver is available`. Host CTest passed (test_sunshine 100%); ApolloInput core tests pass. Xbox 360/One/Series/Elite now create a **composite HID + XUSB/XInput pad** under one container GUID: the HID sibling uses the Xbox Series descriptor (`045E:0B12`) so SDL2/EmulationStation/DirectInput see it, while XInput games keep the XUSB interface. The host feeds both from the same state and deduplicates feedback. Automatic PlayStation clients still select **DualShock 4**, `gamepad = x360` is accepted with `apollohid`, and the feedback callback no longer races `rebind_gamepad()`. The `retrobat` app is back to `gamepad = auto`. Driver 0.1.5.9 remains OK; cleanup reports 0 non-present Apollo devnodes and 0 orphans. Previous 1.0.6 binary backed up in `deploy-backups\manual-2026-12-08-composite`; 1.0.4 in `deploy-backups\manual-2026-12-08-ds4-auto`. Live validation: the composite is present (VHF HID + XUSB, same container `{BFDA546E-0934-53C9-82CB-0748BCDADB68}`) and RetroBat's SDL2 2.32.8 enumerates/opens it as `Xbox Series X Controller` (`045E:0B12`, 6 axes, 16 buttons). ES needs the HIDAPI GUID `0300115b5e040000120b000000056800`; the mapping was added with backup `es_input.cfg.bak-2026-12-08-apollo-composite`. **Open blocker:** the virtual pad state is neutral (XInput buttons/axes 0) while the pad exists, so ES detects it but does not respond; leading hypothesis is missing client gamepad input. See `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md` |
+| Current state (2026-12-08 19:51) | Host **1.0.10-dirty** deployed with the input-detection layer: SHA-256 `6D74E97B24C7194433909D3F1A8B5182F2B375997C01BC8CFCFB076F57747D34`, 238.926.818 B; `ApolloService` Running/Automatic, four ports listening, Web UI serving. `test_sunshine` **PASS**. Vendored Apollo HID **0.8.0** sources and driver bundle **0.1.6.0** (INF/catalog/hashes verified). `ApolloHidBackend` scopes `WgiCompatSession` for DS5/Edge (skipped with a physical DS5) and releases it on disconnect. Independent `apollo-hid-detect` PASS: HID/DI/Raw/WGI/SDL3 for generic/DS4/DS5/Switch/Steam; Xbox Series XUSB XInput slot 0 + WGI Gamepad + SDL3; libScePad accepts the 275-byte DualSense. Driver conformance **92/92 + fuzz 5.000** against 0.1.6.0; 22/22 client tests. Previous binary backed up as `apollo.exe.bak-before-wgi-compat-20261208-195139` |
+| Previous state (2026-12-08 17:55) | Host **1.0.10-dirty** deployed: SHA-256 `B2D4FFCFE3FA86231CCD2FA89827BA767AE474849D4C83133F9FAE51EAB6F9E0`, 238.901.568 B; `ApolloService` Running/Automatic; `ctest` passes (`test_sunshine` 100%). Xbox composite HID and XUSB now use **separate ContainerIDs** (1.0.8+): the shared container let `xinputhid` drain the HID `ReadFile` queue (`HidD_GetInputReport` returned the latest report, but SDL2/HIDAPI, DirectInput and joy.cpl got zero reads, so ES detected the pad without input). 1.0.10 recreates the retained pads once, ~25 s after launching RetroBat, serialized with `input_t::recreating_gamepads`; ES receives the pad as hotplug. `ReadFile` was verified live after the single recreation and a synthetic composite moved the ES UI (3D SEN/2048). **Open:** the live client pad is still detected by ES but the final button test after the 1.0.10 recreation is pending (the 17:52 run disconnected before the test). Full evidence: `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md`; driver integration note: `apollo HID/docs/INCIDENT-HID-XUSB-CONTAINER-2026-12-08.md`. Driver 0.1.5.9 unchanged |
+| Previous state (2026-12-08, 1.0.7) | Host **1.0.7-dirty** deployed: SHA-256 `E3D8C84362B71B99A000FA72A5E16BF5E33C9AC682C52C6C1EC201FC3D1F478E`, 238.873.185 B; `ApolloService` Running/Automatic, four ports listening, `Apollo HID gamepad driver is available`. Host CTest passed (test_sunshine 100%); ApolloInput core tests pass. Xbox 360/One/Series/Elite now create a **composite HID + XUSB/XInput pad** under one container GUID (later found to drain the HID `ReadFile` queue; 1.0.8 separates them): the HID sibling uses the Xbox Series descriptor (`045E:0B12`) so SDL2/EmulationStation/DirectInput see it, while XInput games keep the XUSB interface. The host feeds both from the same state and deduplicates feedback. Automatic PlayStation clients still select **DualShock 4**, `gamepad = x360` is accepted with `apollohid`, and the feedback callback no longer races `rebind_gamepad()`. The `retrobat` app is back to `gamepad = auto`. Driver 0.1.5.9 remains OK; cleanup reports 0 non-present Apollo devnodes and 0 orphans. Previous 1.0.6 binary backed up in `deploy-backups\manual-2026-12-08-composite`; 1.0.4 in `deploy-backups\manual-2026-12-08-ds4-auto`. Live validation: the composite is present (VHF HID + XUSB, same container `{BFDA546E-0934-53C9-82CB-0748BCDADB68}`) and RetroBat's SDL2 2.32.8 enumerates/opens it as `Xbox Series X Controller` (`045E:0B12`, 6 axes, 16 buttons). ES needs the HIDAPI GUID `0300115b5e040000120b000000056800`; the mapping was added with backup `es_input.cfg.bak-2026-12-08-apollo-composite`. **Superseded blocker:** the virtual pad state was reported neutral (XInput buttons/axes 0) while the pad existed; later captured live, and the real HID blocker was the shared-container `ReadFile` starvation. See `INCIDENT-COMPOSITE-GAMEPAD-2026-12-08.md` |
 | Current state (2026-12-07) | Apollo HID **0.1.5.9** installed and `OK` (`ROOT\SYSTEM\0001`, development ACL); conformance **92/92 + fuzz 5.000** against 0.1.5.7, **0 remaining Apollo phantoms**. `ApolloService` **Running/Automatic**, four ports listening, Web UI **401**, `gamepad = xone`. The **corrected XUSB/reaper host build** is deployed: SHA-256 `396336D6...7346F3`, 238.844.749 B, reports `1.0.4-dirty`; final host suite **972 tests / 958 pass / 14 skipped / 0 failed**, ApolloInput core **2/2**. XUSB standalone identity `045E:02E0`, slot 0, packets, rumble and LED; `XInputGetCapabilitiesEx` matches the physical pad. **Fritchii Player 0 maps the Apollo pad `045E:0B12`**; real emulator/game and Steam validation remain pending. The A/B swap was the BSP-D8 Switch layout. Crash-style HID ghost (2 Apollo + 1 orphan) removed by the service in **30 s**. **DualSense + Ghost of Tsushima PASS 2026-12-05**; 1.000 cycles pending. Test signing set to **No** on 2026-12-06 (reboot pending); Secure Boot remains **off** |
 | `git diff --check` | Clean before release |
-| Release packages | CPack Windows installer and portable ZIP; checksums are in `SHA256SUMS.txt` |
+| Release packages | CPack Windows installer and portable ZIP, plus a separate Apollo HID driver ZIP; release checksums cover all generated assets |
 | Signing | Published 1.0.4 artifacts are unsigned. The 1.0.5 RC installer and portable binaries are signed with the local development certificate; public OV/SignPath signing remains pending |
 | Apollo HID host hardware | Not revalidated in this hotfix; physical multi-pad and feedback checks remain open |
 
 ## Current controller backend state
+
+- The Apollo HID client/core remains integrated into the host. The UMDF2/VHF
+  driver is distributed separately as `Apollo-HID-Driver-win64.zip`; the host
+  installer does not install or remove it. Missing driver files do not prevent
+  host startup, but the explicit `gamepad_driver = apollohid` backend requires
+  the driver. See [Windows driver installation](windows-drivers.md).
 
 - `gamepad_driver = apollohid` is a Windows-only explicit backend. It is not
   included in the existing `all` policy. On this machine it is configured in
@@ -500,7 +556,7 @@ use the XUSB/XInput companion.
 |---|---|---|
 | High | Real pairing/streaming with Artemis | Firewall/Private network, credentials, PIN/OTP, video/audio/input, close session |
 | High | SudoVDA stream validation | Resolution, HDR, refresh, isolation |
-| High | NSIS installer on a clean machine | Install, upgrade, uninstall, SudoVDA and the optional Apollo HID component |
+| High | NSIS installer on a clean machine | Install, upgrade, uninstall and SudoVDA; validate Apollo HID as a separately installed driver package |
 | Medium | Virtual HID Broker license | Only needed when that backend is selected; Apollo HID covers extended profiles for free |
 | Medium | Code signing | Published 1.0.4 artifacts are unsigned; the 1.0.5 RC is development-signed. Public OV/SignPath signing is still pending |
 | Medium | End-to-end power actions from Artemis | Test `/servercmd` with a paired device and `server_cmd`; verify shutdown, restart and cancel |

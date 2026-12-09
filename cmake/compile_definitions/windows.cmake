@@ -67,6 +67,8 @@ set(PLATFORM_TARGET_FILES
         "${CMAKE_SOURCE_DIR}/src/platform/windows/misc.h"
         "${CMAKE_SOURCE_DIR}/src/platform/windows/misc.cpp"
         "${CMAKE_SOURCE_DIR}/src/platform/windows/input.cpp"
+        "${CMAKE_SOURCE_DIR}/src/platform/windows/apollo_identity.h"
+        "${CMAKE_SOURCE_DIR}/src/platform/windows/apollo_identity.cpp"
         "${CMAKE_SOURCE_DIR}/src/platform/windows/apollo_hid_reaper.h"
         "${CMAKE_SOURCE_DIR}/src/platform/windows/apollo_hid_reaper.cpp"
         "${CMAKE_SOURCE_DIR}/src/platform/windows/display.h"

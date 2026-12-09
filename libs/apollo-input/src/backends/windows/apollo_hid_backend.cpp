@@ -28,6 +28,7 @@
   #include <apollo/hid/profile.hpp>
   #include <apollo/hid/report.hpp>
   #include <apollo/hid/slots.hpp>
+  #include <apollo/hid/wgi_compat.hpp>
   #include <apollo/hid/xusb360.hpp>
 
   #include <algorithm>
@@ -478,11 +479,16 @@ namespace apollo::input::detail {
        * @param client Open control handle dedicated to this device.
        * @param slot Slot returned by the driver.
        * @param info Device information exposed by the backend.
+       * @param wgi_session Scoped Windows.Gaming.Input mapping for DualSense.
        */
-      ApolloHidDevice(hid::Client client, std::uint32_t slot, DeviceInfo info):
+      ApolloHidDevice(hid::Client client,
+                      std::uint32_t slot,
+                      DeviceInfo info,
+                      hid::WgiCompatSession wgi_session = {}):
           client_(std::move(client)),
           slot_(slot),
-          info_(std::move(info)) {
+          info_(std::move(info)),
+          wgi_session_(std::move(wgi_session)) {
         if (info_.capabilities.rumble || info_.capabilities.leds ||
             info_.capabilities.player_leds || info_.capabilities.adaptive_triggers) {
           feedback_thread_ = std::thread(&ApolloHidDevice::feedback_loop, this);
@@ -604,6 +610,8 @@ namespace apollo::input::detail {
         hid::Error error = hid::Error::none;
         client_.destroy(slot_, &error);
         client_.close();
+        // The virtual device is gone; release the scoped WGI mapping.
+        wgi_session_ = hid::WgiCompatSession {};
       }
 
     private:
@@ -754,6 +762,7 @@ namespace apollo::input::detail {
       }
 
       hid::Client client_;  ///< Dedicated control handle.
+      hid::WgiCompatSession wgi_session_;  ///< Scoped WGI mapping for DualSense.
       std::uint32_t slot_ {};  ///< Driver slot.
       DeviceInfo info_;  ///< Public device information.
       std::atomic<bool> connected_ {true};  ///< Lifecycle state.
@@ -1074,6 +1083,12 @@ namespace apollo::input::detail {
      */
     class ApolloHidBackend final: public Backend {
     public:
+      ApolloHidBackend() {
+        // Remove a DualSense WGI mapping left by a crashed controller before
+        // a new session starts. Only Apollo-marked keys are deleted.
+        (void)hid::WgiCompatSession::recover_stale();
+      }
+
       const char *name() const override {
         return "apollo_hid";
       }
@@ -1157,6 +1172,19 @@ namespace apollo::input::detail {
           return nullptr;
         }
 
+        // Windows ships a DS5 GameInput mapping that a VHF-only pad cannot
+        // satisfy; scope a neutral mapping before the devnode arrives so WGI
+        // still lists the controller as a RawGameController. The session is
+        // skipped when a physical DualSense is present and restored when the
+        // virtual device disconnects.
+        hid::WgiCompatSession wgi_session;
+        if (hid_profile == hid::Profile::dualsense ||
+            hid_profile == hid::Profile::dualsense_edge) {
+          hid::WgiCompatReason reason = hid::WgiCompatReason::none;
+          wgi_session = hid::WgiCompatSession::enable(hid_profile, &reason);
+          (void)reason;
+        }
+
         const auto created = client->create_pad(hid_profile, hid::AUTO_SLOT, serial, &hid_error);
         if (!created) {
           if (error) {
@@ -1185,7 +1213,10 @@ namespace apollo::input::detail {
         if (error) {
           error->clear();
         }
-        return std::make_unique<ApolloHidDevice>(std::move(*client), created->slot, std::move(info));
+        return std::make_unique<ApolloHidDevice>(std::move(*client),
+                                                 created->slot,
+                                                 std::move(info),
+                                                 std::move(wgi_session));
       }
 
       /**
@@ -1195,8 +1226,9 @@ namespace apollo::input::detail {
        * and an XUSB interface for XInput. The virtual pad must expose both so
        * every application sees it regardless of its input API. The HID sibling
        * uses the Xbox Series identity (SDL and EmulationStation map it); the
-       * XUSB sibling keeps the requested Xbox identity. Both share one
-       * container GUID so Windows groups them as one logical device.
+       * XUSB sibling keeps the requested Xbox identity and its own container.
+       * Sharing one container makes xinputhid drain the HID input queue, so
+       * SDL/DirectInput see the pad but never receive a report.
        *
        * @param profile Xbox profile that selects the XUSB identity.
        * @param name Device name.
@@ -1215,7 +1247,6 @@ namespace apollo::input::detail {
         }
 
         const auto serial = make_serial(name, Profile::xbox_series, identity_key);
-        const auto container = make_container_id(serial);
 
         hid::Error last_error = hid::Error::none;
         for (std::uint32_t index = 0; index < APOLLO_XUSB360_MAX_PADS; ++index) {
@@ -1223,8 +1254,15 @@ namespace apollo::input::detail {
             continue;
           }
 
+          // Keep the XUSB companion in its own container instead of sharing
+          // the HID sibling's container. When both nodes share a container,
+          // the xinputhid upper filter on the XUSB node drains the HID input
+          // reports: HidD_GetInputReport still returns the latest report, but
+          // ReadFile (SDL, DirectInput, joy.cpl) receives nothing and the
+          // virtual pad is detected without producing input. Distinct
+          // containers keep the HID and XInput paths independently usable.
           auto pad = hid::Xusb360Pad::create(
-            index, &last_error, xusb_identity(profile), &container);
+            index, &last_error, xusb_identity(profile), nullptr);
           if (!pad) {
             if (last_error != hid::Error::slot_in_use) {
               break;

@@ -2,31 +2,98 @@
 
 ## Unreleased
 
-### Windows packaging
+### Apollo identity sidecar (2026-12-08)
 
-- **Apollo HID driver bundle:** the NSIS installer now ships the 0.1.5.9 UMDF2
-  package as the optional **Apollo HID Gamepad** component. The component is
-  disabled by default; the main control interface uses the production
-  `SYSTEM + Administrators` ACL. The package is development-signed, so
-  `install.bat` refuses to trust the bundled certificate unless the installer is
-  built with `-DAPOLLO_HID_BUNDLE_ALLOW_DEV_CERT=ON` or `--allow-dev-cert` is
-  passed explicitly. The installer installs the driver before starting the
-  service. The XUSB companion keeps `WD` access for `xinput1_4`.
-- **Reproducible Apollo HID build:** the client/core sources are vendored in
-  `libs/apollo-hid`; the host sets `APOLLO_INPUT_APOLLO_HID_DIR` to that copy and
-  `APOLLO_INPUT_REQUIRE_APOLLO_HID=ON`, so a clean checkout cannot silently
-  build a host without the backend. The package INF version and SHA-256 manifest
-  are checked at configure time.
+- **Host-side USB/IP identity plane for Xbox GIP.** A new
+  `apollo-identityd` sidecar (HIDMaestro 2.4.2, self-contained .NET) lets an app
+  receive an Xbox pad as a real USB/IP GIP device instead of the VHF HID
+  sibling. This is what makes SDL3/Eden accept the pad in RetroBat.
+- **Per-app configuration:** `gamepad_backend = "usbip"` and
+  `gamepad_identity = "auto" | <profile>` in `apps.json`. Xbox
+  One/Series/Elite map to `xbox-one-s`/`xbox-series-xs`/`xbox-elite-v2`;
+  everything else keeps VHF/XUSB. `SaveApp` preserves both fields when the app
+  is edited in the Web UI, and the host falls back to XUSB/VHF if the sidecar
+  is unavailable.
+- **Security and packaging:** one named pipe per pad with an ACL for
+  SYSTEM/Administrators/current user; only `xbox-*` gamepad profiles are
+  accepted. `tools/apollo-identityd/build.ps1` and the Windows packaging rules
+  publish/install the self-contained sidecar in `apollo-identityd\`.
+- **Validated:** SDL2/SDL3 `Xbox One Controller`, XInput slot 0,
+  DirectInput, RetroBat/Eden `SDL3 match` + Player 1 without
+  `No SDL3 match`; two simultaneous pads SDL3 2 / XInput slots 0-1. The driver
+  and protocol 3 are unchanged.
+- **Left stick fix (2026-12-08):** the HIDMaestro GIP profile does not fill the
+  simple-stick roles, so the sidecar treated both sticks as the right one. It
+  now maps by position (0 = left, 1 = right); deployed with backup
+  `apollo-identityd.bak-before-leftstick-20261208-215457`.
+- **Right-stick volume:** EmulationStation's `RightStickVolume`, not a pad
+  axis; disabled in `es_settings.cfg` with backup. Confirmation pending.
+- **Pending:** confirmation of left stick/volume, exact per-model identity
+  (client VID/PID/name/bus packet), GIP rumble (report `0x0F`; a dedicated
+  feedback queue is required), UI fields and a host version bump. See
+  `apollo HID/docs/PENDING-2026-12-08.md` and
+  `apollo HID/docs/USBIP-DYNAMIC-IDENTITY-DESIGN.md` in the driver repository.
 
 ### Input
 
+- **Input detection compatibility layer (Apollo HID 0.8.0 / driver 0.1.6.0).**
+  The vendored `libs/apollo-hid` now includes `apollo::hid::compat`, the
+  `apollo-hid-detect` verifier, the XUSB `xinputhid` re-arrival and the scoped
+  `WgiCompatSession` for virtual DualSense. `ApolloHidBackend` enables the DS5
+  mapping before `create_pad()` when no physical DualSense is present, releases
+  it on disconnect and recovers stale Apollo-owned mappings at startup. The
+  DualSense descriptor is now the 275-byte layout-compatible form (13-bit
+  vendor field as a value); the input report remains 64 bytes. The driver
+  source package in `src_assets/windows/drivers/apollohid` was updated to 0.1.6.0 and
+  hash-verified. Validation: `apollo-hid-detect` PASS for HID/DI/Raw/WGI/SDL3
+  on generic/DS4/DS5/Switch/Steam and for Xbox Series XUSB; libScePad accepts
+  the 275-byte DualSense; driver conformance 92/92 + fuzz 5.000.
+
+### Windows packaging
+
+- **Separate Apollo HID driver download:** the NSIS installer and portable host
+  ZIP no longer bundle or install the 0.1.6.0 UMDF2 package. Release packaging
+  rebuilds `apollohid_package` directly from the private `apollo HID` source,
+  signs it with the existing development certificate, then creates
+  `Apollo-HID-Driver-win64.zip`, its SHA-256 asset and a release manifest. The
+  server checks the stable manifest at startup and once per day, then shows a
+  download notice when the installed driver is older. Installation remains a
+  separate administrator action and requires `install.bat --allow-dev-cert`.
+  Installing or removing the gamepad driver does not install or remove the
+  host. The XUSB companion keeps `WD` access for `xinput1_4`.
+- **Reproducible Apollo HID build:** the client/core sources are vendored in
+  `libs/apollo-hid`; the host sets `APOLLO_INPUT_APOLLO_HID_DIR` to that copy and
+  `APOLLO_INPUT_REQUIRE_APOLLO_HID=ON`, so a clean checkout cannot silently
+  build a host without the backend. The separately generated driver asset checks
+  client/core and driver versions against the source, INF and DLL resources, and
+  writes SHA-256 manifests for the package and release asset.
+
+### Input
+
+- **Xbox composite HID and XUSB now use separate ContainerIDs (1.0.8).** Sharing
+  one container made the `xinputhid` upper filter on the XUSB node drain the HID
+  input queue: `HidD_GetInputReport` returned the latest report, but `ReadFile`
+  (SDL2/HIDAPI, DirectInput, joy.cpl) timed out with zero reads, so RetroBat/ES
+  detected the pad but received no buttons or axes. The XUSB companion now uses
+  its own per-index container and the HID sibling keeps the serial-derived
+  container. Verified with `apollo-hid-read --readfile`: live 17-byte reports.
+- **RetroBat hotplug recreation (1.0.9/1.0.10).** EmulationStation opens virtual
+  HID pads once at startup and does not attach a reader to pads that predate its
+  input subsystem. After launching the `retrobat` app, Apollo now destroys and
+  recreates the retained pads so ES receives a hotplug event. Recreation is
+  serialized with an `input_t::recreating_gamepads` guard and client packets are
+  dropped while it runs, avoiding the double-create race that left the host
+  feeding a different HID node than the one ES enumerated. The host logs
+  `Recreating virtual gamepad [n] for frontend hotplug` once per controller.
 - **Xbox controllers are now composite HID + XUSB/XInput pads.** A physical
   Xbox controller exposes a HID collection for SDL/DirectInput and an XUSB
   interface for XInput. The virtual pad previously exposed only XUSB, so
   RetroBat/EmulationStation (SDL2) could not enumerate it even though XInput
-  games could. The Apollo HID backend now creates both siblings under one
-  container GUID, submits the same state to both, and deduplicates feedback.
-  This keeps every input API working without forcing a DS4 profile.
+  games could. The Apollo HID backend now creates both siblings, submits the
+  same state to both, and deduplicates feedback. This keeps every input API
+  working without forcing a DS4 profile. The initial 1.0.7 build shared one
+  container GUID; 1.0.8 separates them because `xinputhid` drained the HID
+  `ReadFile` queue (see the entry above).
 - **PS4 clients no longer become PS5 pads in automatic mode.** The GameStream
   arrival packet reports the PlayStation family but not the exact model. Apollo
   now selects DualShock 4 for PlayStation clients (and unknown touchpad/motion

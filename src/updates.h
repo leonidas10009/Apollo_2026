@@ -86,6 +86,13 @@ namespace updates {
   [[nodiscard]] nlohmann::json status();
 
   /**
+   * @brief Get the cached Apollo HID release and locally installed driver version.
+   *
+   * @return JSON object for the Windows driver status panel.
+   */
+  [[nodiscard]] nlohmann::json apollo_hid_status();
+
+  /**
    * @brief Run an update check immediately.
    *
    * @return True when the remote release data was refreshed successfully.
